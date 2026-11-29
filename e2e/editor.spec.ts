@@ -1,114 +1,20 @@
-// 実際のブラウザでの、読み込み → 黒塗り・モザイク → 元に戻す の確認。
-// 単体テスト（jsdom）では Canvas の画素を見られないため、ここで描画結果を確かめる（docs/06 の 4.2）。
-import { expect, test, type Page } from '@playwright/test';
-
-type Draw = 'text-on-white' | 'text-on-transparent';
-
-/** ページの中で PNG を作り、ファイル選択（EmptyState の input）から読み込ませる */
-async function loadImage(page: Page, width: number, height: number, draw: Draw) {
-  const base64 = await page.evaluate(
-    async ({ width, height, draw }) => {
-      const c = document.createElement('canvas');
-      c.width = width;
-      c.height = height;
-      const g = c.getContext('2d')!;
-      if (draw === 'text-on-white') {
-        g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, width, height);
-        g.fillStyle = '#cc0000';
-      } else {
-        g.fillStyle = '#000000'; // 背景は透明のまま
-      }
-      g.font = 'bold 64px sans-serif';
-      g.fillText('SECRET-TOKEN-1234', 100, 200);
-      const blob = await new Promise<Blob>((resolve) => c.toBlob((b) => resolve(b!), 'image/png'));
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let s = '';
-      for (const b of bytes) s += String.fromCharCode(b);
-      return btoa(s);
-    },
-    { width, height, draw },
-  );
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'test.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(base64, 'base64'),
-  });
-  await expect(page.locator('main canvas')).toHaveJSProperty('width', width);
-}
-
-type Rect = { x: number; y: number; w: number; h: number };
-
-/**
- * 原寸の座標で、キャンバスの上をドラッグする。
- * ブラウザが実際に受け取った座標（丸められることがある）から、アプリと同じ計算（docs/02 の 3.5）で
- * 確定した範囲を求めて返す。
- */
-async function dragOnImage(
-  page: Page,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  options: { beforeUp?: () => Promise<void> } = {},
-): Promise<Rect> {
-  const canvas = page.locator('main canvas');
-  await canvas.evaluate((c: HTMLCanvasElement) => {
-    const log: { x: number; y: number }[] = [];
-    (c as HTMLCanvasElement & { pointerLog?: typeof log }).pointerLog = log;
-    for (const type of ['pointerdown', 'pointerup'] as const) {
-      c.addEventListener(type, (e) => log.push({ x: e.clientX, y: e.clientY }));
-    }
-  });
-  const box = (await canvas.boundingBox())!;
-  const width = await canvas.evaluate((c: HTMLCanvasElement) => c.width);
-  const scale = box.width / width;
-  await page.mouse.move(box.x + from.x * scale, box.y + from.y * scale);
-  await page.mouse.down();
-  await page.mouse.move(box.x + to.x * scale, box.y + to.y * scale, { steps: 5 });
-  await options.beforeUp?.();
-  await page.mouse.up();
-
-  return canvas.evaluate((c: HTMLCanvasElement) => {
-    const log = (c as HTMLCanvasElement & { pointerLog?: { x: number; y: number }[] }).pointerLog!;
-    const r = c.getBoundingClientRect();
-    const toImage = (p: { x: number; y: number }) => ({
-      x: ((p.x - r.left) * c.width) / r.width,
-      y: ((p.y - r.top) * c.height) / r.height,
-    });
-    const a = toImage(log[0]!);
-    const b = toImage(log[log.length - 1]!);
-    const left = Math.max(0, Math.floor(Math.min(a.x, b.x)));
-    const top = Math.max(0, Math.floor(Math.min(a.y, b.y)));
-    const right = Math.min(c.width, Math.ceil(Math.max(a.x, b.x)));
-    const bottom = Math.min(c.height, Math.ceil(Math.max(a.y, b.y)));
-    return { x: left, y: top, w: right - left, h: bottom - top };
-  });
-}
-
-/** 範囲の画素を [r, g, b, a] の配列で返す */
-function readPixels(page: Page, x: number, y: number, w: number, h: number) {
-  return page
-    .locator('main canvas')
-    .evaluate(
-      (c: HTMLCanvasElement, r) =>
-        Array.from(c.getContext('2d')!.getImageData(r.x, r.y, r.w, r.h).data),
-      { x, y, w, h },
-    );
-}
-
-/** Canvas 全体の画素のハッシュ（元に戻したかの比較用） */
-function hashCanvas(page: Page) {
-  return page.locator('main canvas').evaluate((c: HTMLCanvasElement) => {
-    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-    let h = 0;
-    for (let i = 0; i < d.length; i++) h = (Math.imul(h, 31) + (d[i] ?? 0)) | 0;
-    return h;
-  });
-}
-
-const undoButton = (page: Page) => page.getByRole('button', { name: /元に戻す/ });
+// 編集（黒塗り・モザイク・元に戻す）と出力（ダウンロード・コピー）の確認
+import { expect, test } from '@playwright/test';
+import {
+  canvasWidth,
+  dragOnImage,
+  fixture,
+  hashCanvas,
+  paste,
+  loadImage,
+  pngChunkTypes,
+  readPixels,
+  undoButton,
+  openApp,
+} from './helpers';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await openApp(page);
 });
 
 test('黒塗り：範囲の画素はすべて不透明の黒、元に戻すと元の画像に戻る', async ({ page }) => {
@@ -199,20 +105,6 @@ test('ドラッグ中の Esc で破棄すると、何も記録しない', async 
   expect(await hashCanvas(page)).toBe(original);
 });
 
-/** PNG のチャンクの種類を順に返す（メタデータが入っていないかの確認用） */
-function pngChunkTypes(buf: Buffer): string[] {
-  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  expect([...buf.subarray(0, 8)]).toEqual(signature);
-  const types: string[] = [];
-  let offset = 8;
-  while (offset + 8 <= buf.length) {
-    const length = buf.readUInt32BE(offset);
-    types.push(buf.toString('ascii', offset + 4, offset + 8));
-    offset += 12 + length;
-  }
-  return types;
-}
-
 test('ダウンロード：redacted_image.png で、画面と同じ画素、メタデータなし', async ({ page }) => {
   await loadImage(page, 900, 500, 'text-on-white');
   await dragOnImage(page, { x: 90, y: 130 }, { x: 850, y: 230 });
@@ -277,4 +169,136 @@ test.describe('コピー（Chromium のみ）', () => {
     await page.keyboard.press('Control+c');
     await expect(toast).toBeVisible();
   });
+});
+
+test('MT-09：高さ 2px ほどの細い範囲も黒塗りできる', async ({ page }) => {
+  await loadImage(page, 900, 500, 'text-on-white');
+  const rect = await dragOnImage(page, { x: 100, y: 300 }, { x: 700, y: 302 });
+  expect(rect.h).toBeLessThanOrEqual(4);
+  await expect(undoButton(page)).toBeEnabled();
+  const px = await readPixels(page, 300, rect.y, 1, 1);
+  expect(px).toEqual([0, 0, 0, 255]);
+});
+
+test('MT-12：Ctrl+Z とボタンで1件ずつ戻り、クリアで最初の画面に戻る', async ({ page }) => {
+  await loadImage(page, 900, 500, 'text-on-white');
+  const original = await hashCanvas(page);
+  const states: number[] = [original];
+  for (const y of [100, 200, 300]) {
+    await dragOnImage(page, { x: 100, y }, { x: 600, y: y + 40 });
+    states.push(await hashCanvas(page));
+  }
+  await page.keyboard.press('Control+z');
+  expect(await hashCanvas(page)).toBe(states[2]);
+  await undoButton(page).click();
+  expect(await hashCanvas(page)).toBe(states[1]);
+  await page.keyboard.press('Control+z');
+  expect(await hashCanvas(page)).toBe(original);
+  await expect(undoButton(page)).toBeDisabled();
+
+  await page.getByRole('button', { name: /クリア/ }).click();
+  await expect(page.locator('main canvas')).toHaveCount(0);
+  await expect(page.locator('input[type=file]')).toHaveCount(1); // 最初の画面
+});
+
+test('MT-13：ドラッグ中の B・Ctrl+C・貼り付けは何も起きない', async ({ page }) => {
+  await loadImage(page, 900, 500, 'text-on-white');
+  const fillButton = page.getByRole('button', { name: /黒塗り/ });
+  await dragOnImage(
+    page,
+    { x: 90, y: 130 },
+    { x: 850, y: 230 },
+    {
+      beforeUp: async () => {
+        await page.keyboard.press('m');
+        await page.keyboard.press('Control+c');
+        await paste(page, [
+          {
+            kind: 'file',
+            ...{ name: 'b.png', type: 'image/png', base64: fixture('01-transparent-text.png') },
+          },
+        ]);
+        await expect(fillButton).toHaveAttribute('aria-pressed', 'true'); // モードは変わらない
+      },
+    },
+  );
+  await expect(
+    page.getByRole('button', { name: 'コピーしました。そのまま貼り付けできます' }),
+  ).toHaveCount(0);
+  expect(await canvasWidth(page)).toBe(900); // 差し替わっていない
+  await expect(undoButton(page)).toBeEnabled(); // ドラッグそのものは確定する
+});
+
+test('MT-14：4K・操作 20 件（モザイク 10 件を含む）から元に戻す時間', async ({
+  page,
+}, testInfo) => {
+  await loadImage(page, 3840, 2160, 'text-on-white');
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press(i % 2 ? 'm' : 'b');
+    await dragOnImage(
+      page,
+      { x: 100 + (i % 2) * 1800, y: 80 + i * 100 },
+      { x: 1700 + (i % 2) * 1800, y: 150 + i * 100 },
+    );
+  }
+  // keydown の処理（描き直し）は同期なので、dispatchEvent の前後の時間で測る
+  const ms = await page.evaluate(() => {
+    const start = performance.now();
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+    return performance.now() - start;
+  });
+  testInfo.annotations.push({
+    type: 'MT-14',
+    description: `4K・操作 19 件の描き直し：${ms.toFixed(1)}ms`,
+  });
+  console.log(`[MT-14] ${testInfo.project.name}: ${ms.toFixed(1)}ms`);
+  // 基準は開発ビルドで 100ms（06 の MT-14）。CI のマシンは遅く、ブラウザによっては描画が GPU で後から行われるため、
+  // ここでは大きく外れたときだけ失敗にする。CI の Linux の WebKit は GPU を使わず描くため 300〜600ms とばらつく
+  // （Chromium・Firefox は 7〜40ms）。本物の Safari の体感は、人が確かめる項目（チェックリストの 手-4）で見る
+  const limit = testInfo.project.name === 'webkit' ? 2000 : 500;
+  expect(ms).toBeLessThan(limit);
+});
+
+test('MT-17：文字を選んでいるときの Ctrl+C は、画像をコピーしない（既定のコピーのまま）', async ({
+  page,
+}) => {
+  await loadImage(page, 900, 500, 'text-on-white');
+  const heading = page.getByRole('heading', { name: 'Snap-Redact の用途・使い方・よくある質問' });
+  await heading.selectText();
+  const prevented = await page.evaluate(() => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'c',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  await expect(
+    page.getByRole('button', { name: 'コピーしました。そのまま貼り付けできます' }),
+  ).toHaveCount(0);
+});
+
+test('MT-19：位置情報付きの JPEG から書き出した PNG に、EXIF・GPS が残らない', async ({ page }) => {
+  const jpeg = Buffer.from(fixture('04-gps.jpg'), 'base64');
+  expect(jpeg.includes(Buffer.from('Snap-Redact Test'))).toBe(true); // 元の JPEG には機種名がある
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'gps.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await expect.poll(() => canvasWidth(page)).toBe(1280);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /ダウンロード/ }).click(),
+  ]);
+  const { readFile } = await import('node:fs/promises');
+  const file = await readFile(await download.path());
+  expect(
+    pngChunkTypes(file).filter((t) => ['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME'].includes(t)),
+  ).toEqual([]);
+  expect(file.includes(Buffer.from('Snap-Redact Test'))).toBe(false);
+  expect(file.includes(Buffer.from('Exif'))).toBe(false);
 });

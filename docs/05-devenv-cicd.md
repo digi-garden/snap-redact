@@ -1,10 +1,11 @@
-# 開発環境・CI/CD 設計書：Snap-Redact（MVP）v1.2
+# 開発環境・CI/CD 設計書：Snap-Redact（MVP）v1.3
 
 最終更新：2026-11-26 ／ 対象要件：`docs/requirements.md` v1.2（4章、6.4、8章） ／ 関連：`docs/03-architecture.md` v1.1、`docs/04-security-design.md` v1.1
 
 * v1.0（2026-11-22）：初版
 * v1.1（2026-11-22）：外部レビュー2回目を反映。8章に GitHub の設定手順を追加し、CodeQL の有効化を S1 の後に移した（出力先を `dist/snap-redact/` にしてプレビュー URL と本番のパスをそろえる、`_headers` の配置、型チェックを `tsc -p` 2回に変更、`vite preview` の CSP）
 
+* v1.3（2026-11-29）：S13 で E2E に Firefox と手動確認の項目を加え、デプロイ済みの URL への E2E（5.4）を追加
 * v1.2（2026-11-26）：P4 の後に、WebKit（Safari 系）と Chromium で動かす E2E のワークフローを追加（2章、5.1、5.3）
 
 基本設計の資料 5/6。手元の開発環境、ビルドの設定、CI、デプロイ、ブランチとリリースの運用を定める。
@@ -85,7 +86,8 @@
 | :--- | :--- | :--- |
 | `ci` | checkout → setup-node（`.nvmrc`、npm キャッシュ）→ `npm ci` → `typecheck` → `lint` → `format:check` → `test` → `build` → `check:dist` | 必須 |
 | `secrets` | checkout（`fetch-depth: 0`、履歴全体）→ gitleaks CLI で `gitleaks detect` | 必須 |
-| `e2e`（`e2e.yml`） | checkout → setup-node → `npm ci` → `build` → `playwright install --with-deps webkit chromium` → `test:e2e` | 安定して通ることを数回確かめてから必須にする（5.3） |
+| `e2e`（`e2e.yml`） | checkout → setup-node → `npm ci` → `build` → `playwright install --with-deps webkit chromium firefox` → `test:e2e` → 画面の保存 | 安定して通ることを数回確かめてから必須にする（5.3） |
+| `e2e-deployed`（`e2e-deployed.yml`） | デプロイ済みの URL に対して `test:e2e`（5.4） | しない |
 
 * gitleaks は公式の GitHub Action ではなく CLI を直接実行する（公式 Action は Organization のリポジトリでライセンスキーが必要なため）。CLI のバージョンは固定し、ダウンロードしたファイルのチェックサムを確かめる
 * すべての Action はコミットの SHA で固定する（04 の 6章）
@@ -97,16 +99,26 @@
 * CodeQL：GitHub の Default setup を使う（ワークフローファイルは置かない）
 * Dependabot：`.github/dependabot.yml` で `npm` と `github-actions` を週1回。開発用の依存はまとめて1つの PR にする（`groups`）
 
-### 5.3 E2E（WebKit・Chromium）
+### 5.3 E2E（WebKit・Chromium・Firefox）
 
-* 目的：Mac がなくても、Safari 系（WebKit）の Canvas の描画と Pointer Events を PR ごとに確かめる。単体テスト（jsdom）では画素を見られないため、黒塗り・モザイクの結果の画素もここで確かめる
-* 配信：本番と同じビルドを `vite preview` で配信する（`deploy/_headers` の CSP 付き）
+* 目的：1人で開発しているため、自動で確かめられる手動確認の項目（06 の 4章）は E2E で確かめ、人は OS のクリップボード・貼り付け先・本物の Safari・見た目だけを確かめる（S13 で方針を変更。`docs/release-checklist-v0.1.0.md`）
+* ブラウザ：WebKit（Safari 系）・Chromium（Chrome・Edge 系）・Firefox
+* 配信：`E2E`（`e2e.yml`）は、本番と同じビルドを `vite preview` で配信する（`deploy/_headers` の CSP 付き）
 * 内容（`e2e/`）
-  * `editor.spec.ts`：ファイル選択で読み込み → 黒塗り（範囲が不透明の黒、文字の画素が残らない、元に戻すと元の画像と一致）、透過 PNG のモザイク（ブロックごとに単色、範囲の外に文字が残らない）、ドラッグ中の `Esc`、ダウンロード（ファイル名、画面と同じ画素、メタデータのチャンクがないこと。S11 で追加）
-  * コピー（Chromium のみ）：ボタンと `Ctrl+C` で書き込みが成功し、TS-06 が出ること。WebKit の Playwright にはクリップボードへの書き込みの権限を与えられないため。ページからの読み出しは `Permissions-Policy` で止めているので、貼り付け先での表示は手で確かめる（P5 レビューで追加）
-  * `security.spec.ts`：CSP（`connect-src 'none'`）が付くこと、同じオリジン以外へのリクエストがないこと（404 などの失敗もないこと）、ページの中からの `fetch` が止められること、ファビコンと OSS ライセンスの一覧が配信されること（S12 で追加）
-* クリップボード（貼り付け・コピー）は自動化しにくいため対象外。手動確認（06 の 4章）で確かめる
+  * `input.spec.ts`：貼り付け・ドロップ・ファイル選択、非対応の形式、サイズの上限、GIF、差し替えの確認（MT-01〜07、MT-20）
+  * `editor.spec.ts`：黒塗り・モザイクの画素、細い範囲、元に戻す・クリア、ドラッグ中の操作、4K の描き直しの時間、文字のコピー、ダウンロード、EXIF（MT-08〜19）。コピーは Chromium だけ（WebKit・Firefox の Playwright にはクリップボードへの書き込みの権限を与えられない）
+  * `ui.spec.ts`：DL-02、ダイアログ表示中の入力、キーボード操作、スマホの幅、ページ下部・フッター（MT-24〜26）
+  * `security.spec.ts`：CSP、`fetch` のブロック、一連の操作での通信・エラー・ストレージ（MT-21〜23、MT-27）、ファビコンと OSS ライセンス、末尾のスラッシュの移動（デプロイ済みの URL だけ）
+  * `screens.spec.ts`：ブラウザごとの画面を `playwright-screens/` に保存する（判定はしない。成果物として人が眺める）
+* 貼り付け・ドロップは、OS を通さずブラウザのイベントとして再現する（`e2e/helpers.ts`）。テスト画像は `e2e/fixtures/`（架空のデータ）
 * Playwright の WebKit は Safari そのものではない（macOS・iOS の Safari と挙動が違う場合がある）。本物の Safari は公開前に一度確かめる
+
+### 5.4 デプロイ済みの URL への E2E
+
+* `E2E (deployed)`（`e2e-deployed.yml`）は、ビルドせずに `BASE_URL` の URL に対して `e2e/` のテストを流す
+* 自動：`main` のコミットの Cloudflare Pages のチェックが成功したら、Pages の本番ホスト `https://snap-redact.pages.dev/snap-redact/` に対して実行する（別名の切り替えを 30 秒待つ）。Cloudflare Pages は GitHub のデプロイ（Deployments）を作らず、チェックとして結果を返すため、`check_run` で受ける
+* 手動：Actions タブの **Run workflow** で URL を指定する。公開後（S14）は `https://circle-note.com/snap-redact/` で実行し、ルーター経由でもヘッダーや通信が変わらないことを確かめる
+* 必須チェックにはしない（デプロイの後に動くため、PR のマージ条件にできない）
 
 ---
 

@@ -1,5 +1,5 @@
 # 設計：docs/05-devenv-cicd.md 5.3、docs/06-test-design.md 4.2
-# 本番と同じビルドを vite preview（CSP 付き）で配信し、WebKit（Safari 系）と Chromium で動作を確かめる。
+# 本番と同じビルドを vite preview（CSP 付き）で配信し、WebKit（Safari 系）・Chromium・Firefox で動作を確かめる。
 # Mac がなくても Safari 系の描画を毎回確かめるためのもの。本物の Safari（macOS・iOS）は公開前に一度確かめる。
 name: E2E
 
@@ -38,8 +38,18 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install browsers (WebKit, Chromium)
-        run: npx playwright install --with-deps webkit chromium
+      - name: Install browsers (WebKit, Chromium, Firefox)
+        run: npx playwright install --with-deps webkit chromium firefox
 
       - name: E2E tests
         run: npm run test:e2e
+
+      # ブラウザごとの画面（e2e/screens.spec.ts）。崩れがないかを人が眺めるためのもの
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-screens
+          path: playwright-screens/
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,10 +1,11 @@
-# テスト設計書：Snap-Redact（MVP）v1.3
+# テスト設計書：Snap-Redact（MVP）v1.4
 
 最終更新：2026-11-26 ／ 対象要件：`docs/requirements.md` v1.2 ／ 関連：`docs/01`〜`05`
 
 * v1.0（2026-11-22）：初版
 * v1.1（2026-11-22）：外部レビュー2回目を反映（`useImageLoader` のテスト追加、ESLint の検査用ファイルの内容、ダイアログ表示中の入力の手動確認、手動確認の作業時間の目安）
 
+* v1.4（2026-11-29）：S13 で、自動化できる手動確認の項目を E2E（WebKit・Chromium・Firefox）に移した。人が確かめるのは OS のクリップボード・貼り付け先・本物の Safari・見た目だけ（1章、4.2）
 * v1.3（2026-11-27）：P5 レビューを反映し、UT-RED-11（書き出しの完了前の編集）を追加
 * v1.2（2026-11-26）：P4 の後に E2E（WebKit・Chromium）を追加。Mac がないため、Safari の確かめ方を変更（1章、4.2）
 
@@ -20,9 +21,9 @@
 | 単体テスト | Vitest（jsdom） | PR ごと（CI） | `lib/core` の純粋な処理、`lib/canvas` の呼び出し順、`lib/browser` の分岐 |
 | 成果物検査 | `check-dist.mjs` | PR ごと（CI） | CSP の設定、外部 URL・インラインスクリプト・`data:` がないこと（04 の 4章） |
 | 秘密情報 | gitleaks | PR ごと（CI） | リポジトリに秘密情報がないこと |
-| E2E | Playwright（WebKit・Chromium） | PR ごと（CI） | 黒塗り・モザイク・元に戻すの画素、CSP と外部へのリクエストがないこと（05 の 5.3） |
+| E2E | Playwright（WebKit・Chromium・Firefox） | PR ごと（CI）、`main` のデプロイ後（本番ホスト）、公開後（公開 URL） | 4章の手動確認の項目のうち、自動化できるもの（05 の 5.3・5.4、`docs/release-checklist-v0.1.0.md` の 1章） |
 | 手動確認（フェーズごと） | 実機のブラウザ | 各実装フェーズの終わり | そのフェーズで作った機能（4章の該当項目） |
-| 公開前セルフチェック | 実機の4ブラウザ | 公開前に1回、本番デプロイ後に一部 | 4章の全項目 |
+| 公開前セルフチェック | E2E ＋ 人（実機） | 公開前に1回、公開後に一部 | 4章の全項目。人が確かめるのは `docs/release-checklist-v0.1.0.md` の 2章（OS のクリップボード・貼り付け先・本物の Safari・見た目）だけ |
 
 * E2E は当初 MVP では作らない方針だったが、Mac がなく Safari 系を手で確かめられないため、P4 の後に追加した。対象は、ファイル選択からの読み込み・編集・元に戻す・CSP に絞る。クリップボード（貼り付け・コピー）は自動化しにくいので、引き続き手動で確かめる
 * jsdom は Canvas の描画を実装していないため、描画結果の画素は単体テストでは確かめない。画素は E2E と手動確認（4章）で確かめる
@@ -200,14 +201,11 @@
 
 | ブラウザ | 環境 | 対象 |
 | :--- | :--- | :--- |
-| Chrome 最新版 | Windows | 全項目 |
-| Edge 最新版 | Windows | 全項目 |
-| Firefox 最新版 | Windows | 全項目 |
-| WebKit（Playwright） | CI（Linux） | E2E の範囲（05 の 5.3）を PR ごと |
-| Safari 最新版 | iPad・iPhone、またはクラウドの実機サービス（Mac がないため） | 公開前セルフチェックで1回（特に MT-15、MT-16） |
-| スマホ（iOS Safari または Android Chrome） | 実機 | MT-26 のみ |
+| WebKit・Chromium・Firefox（Playwright） | CI（Linux） | 自動化できる項目すべて（05 の 5.3）。PR ごと、`main` のデプロイ後、公開後 |
+| Chrome・Edge・Firefox 最新版 | Windows（人） | OS のクリップボード（貼り付け・コピー）、貼り付け先（Slack・Qiita）、見た目（`docs/release-checklist-v0.1.0.md` の 2章） |
+| Safari 最新版 | iPad・iPhone（人。Mac がないため） | 一通りの操作と、コピー・貼り付け先（同 2章） |
 
-* フェーズごとの確認は Chrome で行い、クリップボードが関わる項目（MT-01、MT-02、MT-15〜17）だけは Firefox でも確かめる。Safari は公開前セルフチェックでまとめて確かめる
+* 1人で開発しているため、自動で確かめられる項目は E2E で確かめ、人は自動化できない項目だけを確かめる（S13 で変更）
 * 結果は PR の説明に「確かめた項目の ID とブラウザ」として書く。公開前セルフチェックの結果は `docs/release-checklist-v0.1.0.md` に残す
 
 ### 4.3 作業時間の目安
