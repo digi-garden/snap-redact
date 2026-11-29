@@ -146,6 +146,8 @@ test('MT-20：ダウンロードした後なら、次の画像は確認なしで
     page.waitForEvent('download'),
     page.getByRole('button', { name: /ダウンロード/ }).click(),
   ]);
+  // ダウンロードの開始を検知した時点では「保存済み」の更新が終わっていないことがある（WebKit）。TS-08 を待つ
+  await expect(toast(page, 'redacted_image.png を保存しました')).toBeVisible();
   await paste(page, [{ kind: 'file', ...png('01-transparent-text.png') }]);
   await expect.poll(() => canvasWidth(page)).toBe(1200);
   await expect(page.getByRole('dialog')).toHaveCount(0);
