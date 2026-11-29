@@ -1,5 +1,6 @@
 // 柱A（送信しないことを確かめられる）のブラウザでの確認。docs/04-security-design.md
 import { expect, test } from '@playwright/test';
+import { collectErrors, dragOnImage, fixture, paste, undoButton } from './helpers';
 
 test('CSP（connect-src none）が付き、同じオリジン以外へのリクエストがない', async ({ page }) => {
   const requests: string[] = [];
@@ -59,4 +60,76 @@ test('ファビコンと OSS ライセンスの一覧が同じオリジンから
   const text = await request.get(`third-party-licenses/${first}`);
   expect(text.ok()).toBe(true);
   expect(await text.text()).toMatch(/Permission is hereby granted|MIT/);
+});
+
+test('MT-21・MT-23・MT-27：一連の操作で外部への通信がなく、エラーも出ず、ストレージに何も残らない', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  const errors = collectErrors(page);
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+
+  await page.goto('./');
+  // 貼り付け → 黒塗り → モザイク → （Chromium はコピー）→ ダウンロード
+  await paste(page, [
+    { kind: 'file', name: 'a.png', type: 'image/png', base64: fixture('01-transparent-text.png') },
+  ]);
+  await expect(page.locator('main canvas')).toHaveCount(1);
+  await dragOnImage(page, { x: 50, y: 60 }, { x: 900, y: 200 });
+  await page.keyboard.press('m');
+  await dragOnImage(page, { x: 50, y: 220 }, { x: 700, y: 330 });
+  await expect(undoButton(page)).toBeEnabled();
+  if (browserName === 'chromium') {
+    await page.getByRole('button', { name: /画像をコピー/ }).click();
+    await expect(
+      page.getByRole('button', { name: 'コピーしました。そのまま貼り付けできます' }),
+    ).toBeVisible();
+  }
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /ダウンロード/ }).click(),
+  ]);
+
+  // MT-21：通信はページ本体（HTML・JS・CSS・ファビコン）だけ。保存用の blob: はネットワークに出ない
+  const origin = new URL(page.url()).origin;
+  const network = requests.filter((u) => !u.startsWith('blob:') && !u.startsWith('data:'));
+  expect(network.filter((u) => !u.startsWith(origin))).toEqual([]);
+  for (const u of network) {
+    expect(new URL(u).pathname).toMatch(
+      /^\/snap-redact\/(|index\.html|assets\/.+\.(js|css)|favicon\.svg|favicon-32\.png|apple-touch-icon\.png)$/,
+    );
+  }
+
+  // MT-23：Console にエラー（CSP の違反を含む）が出ない
+  expect(errors).toEqual([]);
+
+  // MT-27：ブラウザのストレージに何も残っていない
+  const storage = await page.evaluate(async () => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    indexedDB: 'databases' in indexedDB ? (await indexedDB.databases()).length : 0,
+    caches: 'caches' in self ? (await caches.keys()).length : 0,
+    cookies: document.cookie,
+  }));
+  expect(storage).toEqual({ local: 0, session: 0, indexedDB: 0, caches: 0, cookies: '' });
+});
+
+test.describe('デプロイ済みの URL だけ', () => {
+  test.skip(
+    !process.env.BASE_URL,
+    'BASE_URL を指定したときだけ（vite preview にはルーターの移動がない）',
+  );
+
+  test('末尾のスラッシュのない URL は /snap-redact/ に移動し、CSP が付いたまま届く', async ({
+    page,
+    baseURL,
+  }) => {
+    const withoutSlash = baseURL!.replace(/\/$/, '');
+    const response = await page.goto(withoutSlash);
+    expect(page.url()).toBe(baseURL);
+    expect(response?.headers()['content-security-policy'] ?? '').toContain("connect-src 'none'");
+  });
 });

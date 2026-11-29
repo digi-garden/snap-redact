@@ -1,0 +1,71 @@
+# 設計：docs/05-devenv-cicd.md 5.4、docs/release-checklist-v0.1.0.md
+# デプロイ済みの URL に対して、e2e/ のテストをそのまま流す（ビルドはしない）。
+# - main の Cloudflare Pages のデプロイが成功したら、Pages の本番ホストに対して自動で実行する
+# - 手動（Actions タブの Run workflow）では URL を指定できる。公開後は https://circle-note.com/snap-redact/ で実行する
+name: E2E (deployed)
+
+on:
+  check_run:
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 確かめる URL（末尾の / まで）
+        required: true
+        default: https://snap-redact.pages.dev/snap-redact/
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-deployed
+  cancel-in-progress: false
+
+jobs:
+  e2e-deployed:
+    name: e2e-deployed
+    # 自動で動くのは、main のコミットに対する Cloudflare Pages のチェックが成功したときだけ
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.check_run.name == 'Cloudflare Pages' &&
+       github.event.check_run.conclusion == 'success' &&
+       github.event.check_run.check_suite.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.base_url || 'https://snap-redact.pages.dev/snap-redact/' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'check_run' && github.event.check_run.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browsers (WebKit, Chromium, Firefox)
+        run: npx playwright install --with-deps webkit chromium firefox
+
+      # 本番ホストの別名（pages.dev）が新しいデプロイに切り替わるまで少し待つ
+      - name: Wait for the deployment
+        if: ${{ github.event_name == 'check_run' }}
+        run: sleep 30
+
+      - name: E2E tests against ${{ env.BASE_URL }}
+        run: npm run test:e2e
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-screens-deployed
+          path: playwright-screens/
+          retention-days: 14
+          if-no-files-found: ignore
