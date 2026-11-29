@@ -1,12 +1,12 @@
 // 画面まわりの確認（docs/06 の MT-24〜26、ページ下部・フッター）
 import { expect, test, type Page } from '@playwright/test';
-import { canvasWidth, drop, fixture, loadImage, paste } from './helpers';
+import { canvasWidth, drop, fixture, loadImage, paste, openApp } from './helpers';
 
 const verifyTitle = '外部通信をブロックしている仕組み';
 const png = { name: 'a.png', type: 'image/png', base64: fixture('01-transparent-text.png') };
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await openApp(page);
 });
 
 test('MT-24：バッジとフッターの「安全性とプライバシー」から DL-02 が開き、確かめ方が書かれている', async ({

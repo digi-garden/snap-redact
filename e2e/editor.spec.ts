@@ -10,10 +10,11 @@ import {
   pngChunkTypes,
   readPixels,
   undoButton,
+  openApp,
 } from './helpers';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await openApp(page);
 });
 
 test('黒塗り：範囲の画素はすべて不透明の黒、元に戻すと元の画像に戻る', async ({ page }) => {

@@ -11,12 +11,13 @@ import {
   readPixels,
   toast,
   undoButton,
+  openApp,
 } from './helpers';
 
 const png = (name: string) => ({ name, type: 'image/png', base64: fixture(name) });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await openApp(page);
 });
 
 test('MT-01：画像の貼り付けで読み込める（既定の動作は止める）', async ({ page }) => {

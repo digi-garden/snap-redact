@@ -197,3 +197,16 @@ export function canvasWidth(page: Page) {
     .evaluate((c: HTMLCanvasElement) => c.width)
     .catch(() => null);
 }
+
+/**
+ * ページを開き、アプリがイベントを受け付けるようになるまで待つ。
+ * 貼り付け・ドロップの購読は React の useEffect（描画の後）で始まるため、開いた直後に送ると届かないことがある（WebKit で発生）
+ */
+export async function openApp(page: Page, url = './') {
+  const response = await page.goto(url);
+  await expect(page.getByRole('heading', { level: 1, name: 'Snap-Redact' })).toBeVisible();
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))),
+  );
+  return response;
+}

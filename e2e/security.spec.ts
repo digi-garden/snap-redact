@@ -1,6 +1,6 @@
 // 柱A（送信しないことを確かめられる）のブラウザでの確認。docs/04-security-design.md
 import { expect, test } from '@playwright/test';
-import { collectErrors, dragOnImage, fixture, paste, undoButton } from './helpers';
+import { collectErrors, dragOnImage, fixture, openApp, paste, undoButton } from './helpers';
 
 test('CSP（connect-src none）が付き、同じオリジン以外へのリクエストがない', async ({ page }) => {
   const requests: string[] = [];
@@ -19,7 +19,7 @@ test('CSP（connect-src none）が付き、同じオリジン以外へのリク�
   });
   page.on('pageerror', (e) => errors.push(e.message));
 
-  const response = await page.goto('./');
+  const response = await openApp(page);
   const csp = response?.headers()['content-security-policy'] ?? '';
   expect(csp).toContain("connect-src 'none'");
   expect(csp).toContain("default-src 'none'");
@@ -32,7 +32,7 @@ test('CSP（connect-src none）が付き、同じオリジン以外へのリク�
 });
 
 test('CSP によって、ページの中からの fetch は止められる', async ({ page }) => {
-  await page.goto('./');
+  await openApp(page);
   const result = await page.evaluate(async () => {
     try {
       await fetch('https://example.com/');
@@ -45,7 +45,7 @@ test('CSP によって、ページの中からの fetch は止められる', asy
 });
 
 test('ファビコンと OSS ライセンスの一覧が同じオリジンから配信される', async ({ page, request }) => {
-  await page.goto('./');
+  await openApp(page);
   const icon = await page.locator('link[rel=icon][type="image/svg+xml"]').getAttribute('href');
   expect(icon).toBe('/snap-redact/favicon.svg');
   expect((await request.get(icon!)).ok()).toBe(true);
@@ -72,7 +72,7 @@ test('MT-21・MT-23・MT-27：一連の操作で外部への通信がなく、�
   const errors = collectErrors(page);
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
 
-  await page.goto('./');
+  await openApp(page);
   // 貼り付け → 黒塗り → モザイク → （Chromium はコピー）→ ダウンロード
   await paste(page, [
     { kind: 'file', name: 'a.png', type: 'image/png', base64: fixture('01-transparent-text.png') },
