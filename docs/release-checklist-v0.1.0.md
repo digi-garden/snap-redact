@@ -86,7 +86,8 @@
 1. ルーターの本番を有効にする
 2. GitHub の Actions タブ → `E2E (deployed)` → **Run workflow** で、URL に `https://circle-note.com/snap-redact/` を入れて実行する
 3. 成功したら 1.1 に記録する。MT-21〜23（通信・CSP・エラー）と追加-2（末尾のスラッシュ）が、ルーター経由でも確かめられる
-4. 人が確かめるのは、フッターの他のツールへのリンク（Mask & Unmask・Context-Packer・VRAM Calculator）が開けることだけ
+4. 人が確かめるのは、フッターのリンク（Mask & Unmask・Context-Packer・VRAM Calculator・OSSライセンス・利用規約・プライバシーポリシー）が開けることと、SECURITY.md の報告窓口（Private Vulnerability Reporting）が開けることだけ
+5. README の公開状態が「公開中」になっていることを確かめてから、`v0.1.0` のタグを付ける
 
 ---
 
