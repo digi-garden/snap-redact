@@ -142,6 +142,9 @@ test('MT-20：編集してから次の画像を貼ると DL-01。キャンセル
 test('MT-20：ダウンロードした後なら、次の画像は確認なしで差し替わる', async ({ page }) => {
   await loadImage(page, 900, 500, 'text-on-white');
   await dragOnImage(page, { x: 90, y: 130 }, { x: 850, y: 230 });
+  // 黒塗りの確定（画面の更新）を待ってから保存する。待たずに押すと、保存の処理は黒塗りの前の状態を「保存した内容」として
+  // 記録し、安全側に未保存のまま残す（P5 レビューで入れた仕組み）。そのため次の画像で DL-01 が出る（WebKit で発生）
+  await expect(undoButton(page)).toBeEnabled();
   await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /ダウンロード/ }).click(),
