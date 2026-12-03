@@ -1,12 +1,17 @@
 # 設計：docs/05-devenv-cicd.md 5.4、docs/release-checklist-v0.1.0.md
 # デプロイ済みの URL に対して、e2e/ のテストをそのまま流す（ビルドはしない）。
 # - main の Cloudflare Pages のデプロイが成功したら、Pages の本番ホストに対して自動で実行する
-# - 手動（Actions タブの Run workflow）では URL を指定できる。公開後は https://circle-note.com/snap-redact/ で実行する
+# - 毎日1回、公開 URL（https://circle-note.com/snap-redact/）に対して実行する。ルーターや Cloudflare の設定の変化で
+#   CSP が外れるなどの問題に、翌日までに気づくため（失敗すると GitHub から通知が届く）
+# - 手動（Actions タブの Run workflow）では URL を指定できる
 name: E2E (deployed)
 
 on:
   check_run:
     types: [completed]
+  schedule:
+    # 毎日 06:17（日本時間）。GitHub の混み合う毎時 0 分を避ける
+    - cron: '17 21 * * *'
   workflow_dispatch:
     inputs:
       base_url:
@@ -27,13 +32,17 @@ jobs:
     # 自動で動くのは、main のコミットに対する Cloudflare Pages のチェックが成功したときだけ
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.check_run.name == 'Cloudflare Pages' &&
        github.event.check_run.conclusion == 'success' &&
        github.event.check_run.check_suite.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.base_url || 'https://snap-redact.pages.dev/snap-redact/' }}
+      BASE_URL: >-
+        ${{ github.event_name == 'workflow_dispatch' && inputs.base_url
+        || github.event_name == 'schedule' && 'https://circle-note.com/snap-redact/'
+        || 'https://snap-redact.pages.dev/snap-redact/' }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
