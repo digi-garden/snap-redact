@@ -152,6 +152,9 @@ test('MT-20：ダウンロードした後なら、次の画像は確認なしで
   // ダウンロードの開始を検知した時点では「保存済み」の更新が終わっていないことがある（WebKit）。TS-08 を待つ
   await expect(toast(page, 'redacted_image.png を保存しました')).toBeVisible();
   await paste(page, [{ kind: 'file', ...png('01-transparent-text.png') }]);
-  await expect.poll(() => canvasWidth(page)).toBe(1200);
+  // 失敗したときに原因を分けられるよう、DL-01 が出たら 'DL-01' を返す（出ないまま 900 なら、貼り付けが届いていない）
+  await expect
+    .poll(async () => ((await page.getByRole('dialog').count()) > 0 ? 'DL-01' : canvasWidth(page)))
+    .toBe(1200);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
