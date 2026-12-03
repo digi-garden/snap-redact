@@ -58,7 +58,7 @@
 | :--- | :--- | :--- | :--- |
 | `E2E`（PR #24） | 2026-11-29 | 合格（99 件合格、6 件スキップ） | MT-14：WebKit 570ms、Chromium 38.6ms、Firefox 33.0ms |
 | `E2E (deployed)`（Pages の本番ホスト、`91c9da6`） | 2026-11-29 | 合格（102 件合格、3 件スキップ） | MT-14：WebKit 375ms、Chromium 37.6ms、Firefox 5.0ms。末尾のスラッシュの移動も合格 |
-| `E2E (deployed)`（公開 URL、S14） | | | |
+| `E2E (deployed)`（公開 URL、S14、`408dd6d`） | 2026-12-03 | 合格（102 件合格、3 件スキップ） | MT-14：WebKit 447ms、Chromium 39.7ms、Firefox 30.0ms。ルーター経由でも CSP・末尾のスラッシュの移動・外部通信なしを確認。初回（12-02）は MT-20 のテストの待ち不足で WebKit が1件失敗し、テストを直した（#29） |
 
 ---
 
@@ -88,6 +88,12 @@
 3. 成功したら 1.1 に記録する。MT-21〜23（通信・CSP・エラー）と追加-2（末尾のスラッシュ）が、ルーター経由でも確かめられる
 4. 人が確かめるのは、フッターのリンク（Mask & Unmask・Context-Packer・VRAM Calculator・OSSライセンス・利用規約・プライバシーポリシー）が開けることと、SECURITY.md の報告窓口（Private Vulnerability Reporting）が開けることだけ
 5. README の公開状態が「公開中」になっていることを確かめてから、`v0.1.0` のタグを付ける
+
+| 確認 | 結果 |
+| :--- | :--- |
+| ポータルのスモークテスト（`python scripts/smoke_deployed.py --url https://circle-note.com/`） | 合格（21 件、2026-12-03、利用者） |
+| フッターのリンク・SECURITY.md の報告窓口 | 開けることを確認（2026-12-03、利用者） |
+| OSS ライセンスのページ | 他のツールと形が違っていたため、既存2作と同じ `README.md` の形にそろえ、漏れていた lightningcss（MPL-2.0）を追加した（2026-12-03） |
 
 ---
 

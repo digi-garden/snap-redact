@@ -51,7 +51,7 @@ snap-redact/
 │  └─ apple-touch-icon.png     // favicon-180.png
 ├─ scripts/
 │  ├─ copy-deploy-files.mjs    // deploy/ の中身を dist/ 直下へコピー
-│  ├─ copy-licenses.mjs        // 第三者のライセンスの原文と一覧を dist/snap-redact/third-party-licenses/ へ（04 の 2.3.1）
+│  ├─ copy-licenses.mjs        // 第三者のライセンスの原文と一覧（README.md）を dist/snap-redact/third-party-licenses/ へ（04 の 2.3.1）
 │  └─ check-dist.mjs           // ビルド成果物の検査（04・05）
 ├─ src/
 │  ├─ main.tsx                 // エントリ。App を描画するだけ

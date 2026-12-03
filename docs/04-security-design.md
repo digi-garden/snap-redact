@@ -95,7 +95,7 @@
 | `worker-src` | `'self'`（Context-Packer） | `'none'` | Web Worker を使わない |
 | 追加したヘッダー | ― | `X-Frame-Options`、`Cross-Origin-*`、`Permissions-Policy` の `clipboard-read=()` | 使わない機能を閉じる |
 | ソースマップ | 本番に含めない（Context-Packer の検査で禁止） | 含める | Public リポジトリなので隠す理由がなく、利用者がコードを確かめやすい（05 の 3章） |
-| 第三者ライセンス | `/<ツール名>/third-party-licenses/` で配信（一覧は `README.md`） | `/snap-redact/third-party-licenses/` で配信（S12）。一覧は `index.html`、原文は `.txt` | React などの MIT ライセンスの表示義務を満たすため。ブラウザでそのまま読めるよう HTML とテキストにした。実行時の依存（react・react-dom・scheduler）に加え、生成した CSS に含まれる tailwindcss の原文も含める。`check-dist` で一覧の有無を確かめる |
+| 第三者ライセンス | `/<ツール名>/third-party-licenses/README.md` で配信 | 同じ（`/snap-redact/third-party-licenses/README.md`。S12 では HTML の一覧にしていたが、公開時に既存2作と同じ形にそろえた） | React などの MIT ライセンスの表示義務を満たすため。実行時の依存（react・react-dom・scheduler）に加え、生成した CSS に含まれる tailwindcss・lightningcss（MPL-2.0）の原文も含める（Context-Packer と同じ）。`check-dist` で一覧の有無を確かめる |
 
 * `upgrade-insecure-requests` は入れない。`http://` の参照は `check-dist.mjs`（4章）が CI で検出して失敗させるため、効く場面がほとんどない。入れないことで、本番と手元（`vite preview`）の CSP を同じにできる
 
@@ -193,7 +193,7 @@ const restrictedSyntax = [
 | 2 | `dist/` の JS・CSS・HTML・SVG に、許可した URL 以外の `http://` / `https://` / `ws://` / `wss://` が含まれていない（プロトコル相対の `//…` は JS のコメントと区別できないため対象外。実行時は CSP が止める） | 外部のスクリプト・画像・フォントの参照を防ぐ（T1, T2）。許可：`circle-note.com`、`github.com/digi-garden`、`digi-garden.com` のトップ・利用規約・プライバシーポリシー、React などが埋め込むライセンス表記や仕様の URL（一覧はスクリプト内に持つ） |
 | 3 | `dist/` 配下のすべての `.html`（本体は `dist/snap-redact/index.html`）にインラインの `<script>`（`src` のないもの）と `<style>` がない。`.svg` に `<script>` がない | CSP の `script-src 'self'` で動かなくなるのを事前に検出する |
 | 4 | CSS・HTML・SVG に `data:` URI の埋め込みがない（JS は文字列として `data:` を含みうるため対象外。実行時は CSP の `img-src 'self'` が止める） | `img-src 'self'` で表示されなくなるのを防ぐ |
-| 5 | `dist/snap-redact/third-party-licenses/index.html` が存在する（S12 で追加） | 第三者ライセンスの表示の漏れを防ぐ（2.3.1） |
+| 5 | `dist/snap-redact/third-party-licenses/README.md` が存在する（S12 で追加） | 第三者ライセンスの表示の漏れを防ぐ（2.3.1） |
 
 * 3.1 の ESLint は自分のソースだけを見るが、こちらは依存ライブラリを含めた最終成果物を見る
 * 依存ライブラリの中に `fetch` という文字列があっても、それだけでは失敗にしない（React 自体が含む場合がある）。実行時は CSP が止める
