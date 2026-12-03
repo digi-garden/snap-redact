@@ -34,7 +34,7 @@ export function Footer({ onOpenSafety }: Props) {
           <button type="button" onClick={onOpenSafety} aria-haspopup="dialog" className={textLink}>
             {t.safety}
           </button>
-          <a href="/snap-redact/third-party-licenses/" {...external} className={textLink}>
+          <a href="/snap-redact/third-party-licenses/README.md" {...external} className={textLink}>
             {t.licenses}
           </a>
           <a href="https://digi-garden.com/terms/" {...external} className={textLink}>

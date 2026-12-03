@@ -1,7 +1,8 @@
 // 第三者のライセンス表示を配信物に含める（docs/04-security-design.md 2.3.1、docs/07 の S12）
+// 既存2作（Mask & Unmask・Context-Packer の scripts/copy-runtime-licenses.mjs）と同じ形にそろえる：
 // - 実行時の依存（package-lock.json で dev でないもの）の LICENSE などの原文を、そのままコピーする
-// - Tailwind CSS は開発時の依存だが、生成した CSS に Preflight などが含まれるので、別枠で原文を含める
-// - 一覧は /snap-redact/third-party-licenses/ の index.html。ファイルは .txt にして、ブラウザで表示できるようにする
+// - 生成した CSS に含まれるコード（tailwindcss・lightningcss）は開発時の依存だが、別枠で原文を含める
+// - 一覧は /snap-redact/third-party-licenses/README.md（英語の見出しも既存2作と同じ）
 // 原文のコピーは表示義務を満たすためのもので、それだけで法的な適合を保証するものではない
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,40 +13,39 @@ const LICENSE_FILE = /^(?:licen[cs]e|copying|notice)(?:[.\-_].*)?$/i;
 const PACKAGE_NAME = /^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i;
 const VERSION = /^[0-9A-Za-z.+_-]+$/;
 
-/** @param {string} s */
-const escapeHtml = (s) =>
-  s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+/** 生成した CSS に含まれるコード（開発時の依存だが、表示の対象にする）。Context-Packer と同じ */
+export const CSS_ORIGIN_PACKAGES = ['tailwindcss', 'lightningcss'];
+
+/**
+ * @typedef {{ version?: string; license?: string; dev?: boolean }} LockMeta
+ * @typedef {{ name: string; version: string; license: string; kind: 'runtime' | 'css'; files: string[] }} Copied
+ */
 
 /**
  * @param {string} root リポジトリのルート（package-lock.json と node_modules がある場所）
  * @param {string} dist 出力先（dist）
- * @returns {{ name: string; version: string; license: string; kind: string; files: string[] }[]}
+ * @returns {Copied[]}
  */
 export function copyLicenses(root, dist) {
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
-  /** @type {[string, { version?: string; license?: string; dev?: boolean }][]} */
+  /** @type {[string, LockMeta][]} */
   const entries = Object.entries(lock.packages ?? {});
   const runtime = entries
     .filter(([path, meta]) => path.startsWith('node_modules/') && meta.dev !== true)
-    .map(([path, meta]) => ({ path, meta, kind: '実行時の依存' }));
-  const tailwind = entries.find(([path]) => path === 'node_modules/tailwindcss');
-  if (!tailwind) throw new Error('package-lock.json に tailwindcss がありません');
-  const targets = [
-    ...runtime,
-    { path: tailwind[0], meta: tailwind[1], kind: '生成した CSS に含まれるコード（開発時の依存）' },
-  ].sort((a, b) => a.path.localeCompare(b.path));
+    .sort(([a], [b]) => a.localeCompare(b));
   if (runtime.length === 0) throw new Error('実行時の依存が見つかりません');
+  const css = CSS_ORIGIN_PACKAGES.map((name) => {
+    const found = entries.find(([path]) => path === `node_modules/${name}`);
+    if (!found) throw new Error(`package-lock.json に ${name} がありません`);
+    return found;
+  });
 
   const out = join(dist, LICENSE_DIR);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
-  const result = [];
-  for (const { path, meta, kind } of targets) {
+  /** @param {[string, LockMeta]} entry @param {'runtime' | 'css'} kind @returns {Copied} */
+  const copy = ([path, meta], kind) => {
     const name = path.slice('node_modules/'.length);
     const version = meta.version ?? '';
     // lockfile の値を出力先のパスに使うので、形を確かめてから使う
@@ -58,41 +58,40 @@ export function copyLicenses(root, dist) {
       .sort();
     if (originals.length === 0) throw new Error(`${path} に LICENSE などの原文がありません`);
     const files = originals.map((file) => {
-      const target = `${name.replaceAll('/', '__')}-${version}-${file}.txt`;
+      const target = `${name.replaceAll('/', '__')}-${version}-${file}`;
       copyFileSync(join(dir, file), join(out, target));
       return target;
     });
-    result.push({ name, version, license: meta.license ?? 'UNKNOWN', kind, files });
-  }
+    return { name, version, license: meta.license ?? 'UNKNOWN', kind, files };
+  };
+  const copied = [...runtime.map((e) => copy(e, 'runtime')), ...css.map((e) => copy(e, 'css'))];
 
-  const items = result
-    .map(
-      (p) =>
-        `      <li>${escapeHtml(`${p.name}@${p.version}`)}（${escapeHtml(p.license)}、${escapeHtml(p.kind)}）：` +
-        p.files.map((f) => `<a href="./${escapeHtml(f)}">${escapeHtml(f)}</a>`).join('、') +
-        '</li>',
-    )
-    .join('\n');
-  const html = `<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark light" />
-    <title>OSSライセンス | Snap-Redact | CircleNote</title>
-  </head>
-  <body>
-    <h1>OSSライセンス</h1>
-    <p>Snap-Redact の配信物に含まれる第三者のソフトウェアと、そのライセンスの原文です。原文はパッケージに含まれるファイルをそのままコピーしています。</p>
-    <ul>
-${items}
-    </ul>
-    <p><a href="../">Snap-Redact に戻る</a></p>
-  </body>
-</html>
-`;
-  writeFileSync(join(out, 'index.html'), html, 'utf8');
-  return result;
+  // 一覧（既存2作と同じ見出し・文）
+  const manifest = [
+    '# Runtime dependency license and notice files',
+    '',
+    'Runtime npm dependencies are listed first; build-time CSS-origin code is listed separately below.',
+    'Verbatim files copied from the installed npm packages for this build.',
+    'Package metadata and a copied file alone do not prove complete OSS compliance.',
+    '',
+  ];
+  for (const p of copied.filter((c) => c.kind === 'runtime')) {
+    manifest.push(
+      `## ${p.name}@${p.version} (lockfile: ${p.license})`,
+      ...p.files.map((f) => `- ${f}`),
+      '',
+    );
+  }
+  manifest.push('## Build-time CSS-origin code (included in generated CSS)', '');
+  for (const p of copied.filter((c) => c.kind === 'css')) {
+    manifest.push(
+      `### ${p.name}@${p.version} (lockfile: ${p.license}; build-time CSS)`,
+      ...p.files.map((f) => `- ${f}`),
+      '',
+    );
+  }
+  writeFileSync(join(out, 'README.md'), manifest.join('\n'), 'utf8');
+  return copied;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -50,12 +50,13 @@ test('ファビコンと OSS ライセンスの一覧が同じオリジンから
   expect(icon).toBe('/snap-redact/favicon.svg');
   expect((await request.get(icon!)).ok()).toBe(true);
 
-  const licenses = await request.get('third-party-licenses/');
+  // 一覧は既存2作と同じ README.md（Markdown のテキスト）
+  const licenses = await request.get('third-party-licenses/README.md');
   expect(licenses.ok()).toBe(true);
-  const html = await licenses.text();
-  for (const name of ['react@', 'react-dom@', 'scheduler@', 'tailwindcss@'])
-    expect(html).toContain(name);
-  const first = /href="\.\/([^"]+\.txt)"/.exec(html)?.[1];
+  const manifest = await licenses.text();
+  for (const name of ['react@', 'react-dom@', 'scheduler@', 'tailwindcss@', 'lightningcss@'])
+    expect(manifest).toContain(name);
+  const first = /^- (react-\S+-LICENSE\S*)$/m.exec(manifest)?.[1];
   expect(first).toBeTruthy();
   const text = await request.get(`third-party-licenses/${first}`);
   expect(text.ok()).toBe(true);

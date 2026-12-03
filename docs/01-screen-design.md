@@ -106,7 +106,7 @@
 | 行 | 内容 |
 | :--- | :--- |
 | 1行目（他のツール） | 「Mask & Unmask」「Context-Packer」「VRAM Calculator」（`https://circle-note.com/<ツール>/`） |
-| 2行目（規約など） | 「安全性とプライバシー」（ボタン。押すと DL-02 を開く）→「OSSライセンス」（`/snap-redact/third-party-licenses/`）→「利用規約」（`https://digi-garden.com/terms/`）→「プライバシーポリシー」（`https://digi-garden.com/privacy/`） |
+| 2行目（規約など） | 「安全性とプライバシー」（ボタン。押すと DL-02 を開く）→「OSSライセンス」（`/snap-redact/third-party-licenses/README.md`）→「利用規約」（`https://digi-garden.com/terms/`）→「プライバシーポリシー」（`https://digi-garden.com/privacy/`） |
 | 3行目（提供元） | 「by digi-garden」（`https://digi-garden.com/`）、「© 2026 digi-garden」 |
 
 * リンクはすべて新しいタブで開く（`target="_blank" rel="noopener noreferrer"`）。同じタブで移動すると、メモリ上だけにある編集中の画像が消えるため（既存2作との唯一の違い。見た目は同じ）

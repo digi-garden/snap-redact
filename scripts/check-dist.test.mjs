@@ -36,7 +36,10 @@ function makeGoodDist() {
     'const ns="http://www.w3.org/2000/svg";const e="https://react.dev/errors/1";',
   );
   put('snap-redact/assets/index.css', 'body{color:red}');
-  put('snap-redact/third-party-licenses/index.html', '<!doctype html><title>OSS</title>');
+  put(
+    'snap-redact/third-party-licenses/README.md',
+    '# Runtime dependency license and notice files',
+  );
 }
 
 beforeEach(() => {
