@@ -13,7 +13,9 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // デプロイ済みの URL（デプロイ後・毎日の実行）だけ1回やり直す。WebKit のまれなタイミングの揺れで誤って通知しないため。
+  // やり直して通ったテストは、結果に flaky として残る。PR の E2E はやり直さない（揺れも含めて直す対象にする）
+  retries: process.env.BASE_URL ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     baseURL: BASE_URL,
