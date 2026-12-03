@@ -1,10 +1,11 @@
-# 開発環境・CI/CD 設計書：Snap-Redact（MVP）v1.3
+# 開発環境・CI/CD 設計書：Snap-Redact（MVP）v1.4
 
 最終更新：2026-11-26 ／ 対象要件：`docs/requirements.md` v1.2（4章、6.4、8章） ／ 関連：`docs/03-architecture.md` v1.1、`docs/04-security-design.md` v1.1
 
 * v1.0（2026-11-22）：初版
 * v1.1（2026-11-22）：外部レビュー2回目を反映。8章に GitHub の設定手順を追加し、CodeQL の有効化を S1 の後に移した（出力先を `dist/snap-redact/` にしてプレビュー URL と本番のパスをそろえる、`_headers` の配置、型チェックを `tsc -p` 2回に変更、`vite preview` の CSP）
 
+* v1.4（2026-12-03）：公開 URL への E2E を毎日実行するようにした（5.4）
 * v1.3（2026-11-29）：S13 で E2E に Firefox と手動確認の項目を加え、デプロイ済みの URL への E2E（5.4）を追加
 * v1.2（2026-11-26）：P4 の後に、WebKit（Safari 系）と Chromium で動かす E2E のワークフローを追加（2章、5.1、5.3）
 
@@ -118,6 +119,8 @@
 * `E2E (deployed)`（`e2e-deployed.yml`）は、ビルドせずに `BASE_URL` の URL に対して `e2e/` のテストを流す
 * 自動：`main` のコミットの Cloudflare Pages のチェックが成功したら、Pages の本番ホスト `https://snap-redact.pages.dev/snap-redact/` に対して実行する（別名の切り替えを 30 秒待つ）。Cloudflare Pages は GitHub のデプロイ（Deployments）を作らず、チェックとして結果を返すため、`check_run` で受ける
 * 手動：Actions タブの **Run workflow** で URL を指定する。公開後（S14）は `https://circle-note.com/snap-redact/` で実行し、ルーター経由でもヘッダーや通信が変わらないことを確かめる
+* 毎日：日本時間 06:17 に、公開 URL `https://circle-note.com/snap-redact/` に対して実行する（v0.1.0 の公開後に追加）。ルーターや Cloudflare の設定の変化で CSP が外れるなどの問題に、翌日までに気づくため。失敗の通知は、GitHub の通知の設定（Settings → Notifications → Actions）に従って届く
+* GitHub は、Public リポジトリで 60 日間コミットがないと、予定の実行を止める。止まったら Actions タブから有効にし直す
 * 必須チェックにはしない（デプロイの後に動くため、PR のマージ条件にできない）
 
 ---
