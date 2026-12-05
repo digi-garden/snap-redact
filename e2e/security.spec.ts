@@ -63,6 +63,24 @@ test('ファビコンと OSS ライセンスの一覧が同じオリジンから
   expect(await text.text()).toMatch(/Permission is hereby granted|MIT/);
 });
 
+test('リンクカード用の OGP が公開 URL を指し、画像（og:image）は置かない（Mask & Unmask と同じ形）', async ({
+  page,
+}) => {
+  await openApp(page);
+  const meta = (sel: string) => page.locator(sel).getAttribute('content');
+  const description = await meta('meta[name="description"]');
+  expect(await page.locator('link[rel=canonical]').getAttribute('href')).toBe(
+    'https://circle-note.com/snap-redact/',
+  );
+  expect(await meta('meta[property="og:type"]')).toBe('website');
+  expect(await meta('meta[property="og:title"]')).toBe(await page.title());
+  expect(await meta('meta[property="og:description"]')).toBe(description);
+  expect(await meta('meta[property="og:url"]')).toBe('https://circle-note.com/snap-redact/');
+  expect(await meta('meta[property="og:site_name"]')).toBe('CircleNote');
+  expect(await meta('meta[name="twitter:card"]')).toBe('summary');
+  await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+});
+
 test('MT-21・MT-23・MT-27：一連の操作で外部への通信がなく、エラーも出ず、ストレージに何も残らない', async ({
   page,
   context,
