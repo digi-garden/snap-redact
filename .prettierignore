@@ -2,6 +2,8 @@ dist/
 node_modules/
 coverage/
 package-lock.json
+# release-please が作る（05 の 7.3）。手で整形すると次のリリース用 PR で差分が出る
+CHANGELOG.md
 docs/
 LICENSE
 playwright-report/
