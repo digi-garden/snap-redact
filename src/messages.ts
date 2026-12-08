@@ -94,9 +94,6 @@ export const messages = {
 
   footer: {
     toolsLabel: 'CircleNoteの他のツール',
-    maskUnmask: 'Mask & Unmask',
-    contextPacker: 'Context-Packer',
-    vramCalculator: 'VRAM Calculator',
     policyLabel: '利用規約・プライバシー等',
     safety: '安全性とプライバシー',
     licenses: 'OSSライセンス',

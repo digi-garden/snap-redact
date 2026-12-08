@@ -11,8 +11,8 @@
 #   tailwindcss は開発用の依存だが、生成した CSS が配信物に入る。tailwindcss を含む PR は、
 #   マージ前に PR のタイトルを deps: に直す（PR のタイトルがマージ後のコミットになる）
 # - @digi-garden/circlenote-tools（CircleNote のツール一覧）は専用のグループで1つだけ届け、
-#   cooldown の対象外にする（日曜に公開したツールを月曜に届けるため）。フッターはまだ
-#   src/components/Footer.tsx に直接書いているので、パッケージに切り替えた後に効く
+#   cooldown の対象外にする（日曜に公開したツールを月曜に届けるため）。フッターの他のツールは
+#   この一覧から作る（src/circleNoteTools.ts、docs/01 の 3.5）
 # - セキュリティ更新は設定画面の Dependabot security updates で随時届く（上限・cooldown の対象外）
 version: 2
 updates:
