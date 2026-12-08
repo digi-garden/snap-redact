@@ -101,6 +101,7 @@ snap-redact/
 │  │     ├─ copyImage.ts       // Clipboard API への書き込み
 │  │     ├─ downloadImage.ts   // <a download> による保存
 │  │     └─ platform.ts        // Mac 判定（キー表記用）、スマホ判定
+│  ├─ circleNoteTools.ts       // フッターの他のツール（@digi-garden/circlenote-tools の一覧から作る。04 の 3.3）
 │  └─ messages.ts              // 画面の文言（TS-xx, NT-xx, DL-xx）を一か所にまとめる
 ├─ index.html
 ├─ vite.config.ts

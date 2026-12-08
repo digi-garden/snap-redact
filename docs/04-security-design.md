@@ -169,6 +169,10 @@ const restrictedSyntax = [
 ```
 
 * フッターのリンクなど `<a href>` は、文字列リテラルだけを許す（式を入れると ESLint エラー）
+* **例外：フッターの「他のツール」（2026-12 追加）**。CircleNote のツール一覧を共通のパッケージ `@digi-garden/circlenote-tools`（`github:digi-garden/circlenote-tools#vX.Y.Z`）から作るため、この1か所だけ `href` に式を使い、`eslint-disable-next-line no-restricted-syntax` に理由を書く。T8 の対策として問題ないと判断した理由：
+  * `href` に入るのは、ビルド時にアプリへ組み込まれる自前のパッケージの値だけで、版はタグで固定している（更新は Dependabot の PR をレビューしてマージする）。画像の情報や利用者の入力が入る経路はない
+  * `src/circleNoteTools.ts` で、`path` が `/英小文字・数字・ハイフン/` の形であることを確かめ、固定のオリジン `https://circle-note.com` につなげたものだけを使う。形が合わないものは表示しない（`src/circleNoteTools.test.ts`）
+  * 成果物の検査（`scripts/check-dist.mjs`）は、`https://circle-note.com` などの許可した URL 以外を含む成果物を失敗にする
 * `<a download>` によるダウンロード（`downloadImage.ts`）は、DOM API（`document.createElement('a')` と `a.href = blobUrl`）で作るため JSX のルールの対象外。`a.href` への代入は `location` の参照ではないので 3.1 にも当たらない
 
 ### 3.3.1 ESLint の限界

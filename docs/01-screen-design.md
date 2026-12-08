@@ -105,7 +105,7 @@
 
 | 行 | 内容 |
 | :--- | :--- |
-| 1行目（他のツール） | 「Mask & Unmask」「Context-Packer」「VRAM Calculator」（`https://circle-note.com/<ツール>/`） |
+| 1行目（他のツール） | CircleNote のツール一覧（`@digi-garden/circlenote-tools` の `tools.json`）から Snap-Redact 自身を除いたもの。並び順は一覧のまま（2026-12 時点で「Mask & Unmask」「Context-Packer」「VRAM Calculator」）。リンク先は `https://circle-note.com/<ツール>/`（`src/circleNoteTools.ts`、04 の 3.3） |
 | 2行目（規約など） | 「安全性とプライバシー」（ボタン。押すと DL-02 を開く）→「OSSライセンス」（`/snap-redact/third-party-licenses/README.md`）→「利用規約」（`https://digi-garden.com/terms/`）→「プライバシーポリシー」（`https://digi-garden.com/privacy/`） |
 | 3行目（提供元） | 「by digi-garden」（`https://digi-garden.com/`）、「© 2026 digi-garden」 |
 

@@ -102,7 +102,7 @@
 * Dependabot：`.github/dependabot.yml` で `npm` と `github-actions` を毎週月曜 08:30（日本時間）に確認する。CircleNote の各ツールと同じ設定
   * マイナー・パッチはまとめて1つの PR（配信物に入る依存・開発用の依存・GitHub Actions の3つ）、メジャーは個別の PR。同時に開く PR は種類ごとに 5 件まで、公開から 3 日たった版だけを対象にする（`cooldown`）
   * コミットの頭は、配信物に入る依存が `deps:`（パッチリリースになる）、開発用の依存が `chore(deps-dev):`、GitHub Actions が `ci(deps):`（リリースしない）。tailwindcss は開発用の依存だが生成した CSS が配信物に入るため、tailwindcss を含む PR はマージ前に PR のタイトルを `deps:` に直す
-  * `@digi-garden/circlenote-tools`（CircleNote のツール一覧）は専用のグループで届き、`cooldown` の対象外。フッターをこのパッケージに切り替えた後に効く
+  * `@digi-garden/circlenote-tools`（CircleNote のツール一覧。フッターの他のツールに使う、01 の 3.5）は専用のグループで1つだけ届き、`cooldown` の対象外（日曜に公開したツールを月曜に届けるため）。package.json の依存を手で書き換えない
   * TypeScript と `@types/node` のメジャー更新は受けない（typescript-eslint の対応待ち、Node の LTS に合わせる）
   * 脆弱性の修正は、設定画面の Dependabot security updates で随時届く。自動マージは使わない
 

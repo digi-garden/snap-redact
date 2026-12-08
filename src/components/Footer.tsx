@@ -1,3 +1,4 @@
+import { OTHER_CIRCLENOTE_TOOLS } from '../circleNoteTools';
 import { messages } from '../messages';
 import { container, textLink } from './styles';
 
@@ -12,7 +13,8 @@ type Props = {
 /**
  * フッター（UI-5、docs/01 の 3.5）。既存2作（Mask & Unmask・Context-Packer）と同じ3行・同じ大きさにそろえる：
  * 1行目 他のツール、2行目 安全性とプライバシー → OSSライセンス → 利用規約 → プライバシーポリシー、3行目 提供元と著作権。
- * リンク先は固定の文字列だけ（docs/04 の 3.3）
+ * リンク先は固定の文字列だけ（docs/04 の 3.3）。例外は1行目の他のツールで、ビルド時に組み込む自前のパッケージの
+ * 一覧から、形を確かめたうえで固定のオリジンにつなげた URL だけを使う（../circleNoteTools.ts、04 の 3.3）
  */
 export function Footer({ onOpenSafety }: Props) {
   const t = messages.footer;
@@ -20,15 +22,13 @@ export function Footer({ onOpenSafety }: Props) {
     <footer className="border-t border-cn-border bg-cn-bg py-6 text-center text-sm text-cn-text-muted">
       <div className={`${container} flex flex-col items-center gap-3`}>
         <nav aria-label={t.toolsLabel} className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-          <a href="https://circle-note.com/mask-unmask/" {...external} className={textLink}>
-            {t.maskUnmask}
-          </a>
-          <a href="https://circle-note.com/context-packer/" {...external} className={textLink}>
-            {t.contextPacker}
-          </a>
-          <a href="https://circle-note.com/vram-calculator/" {...external} className={textLink}>
-            {t.vramCalculator}
-          </a>
+          {OTHER_CIRCLENOTE_TOOLS.map((tool) => (
+            // 04 の 3.3 の例外：href は circleNoteTools.ts が形を確かめて作った https://circle-note.com/<ツール>/ だけ
+            // eslint-disable-next-line no-restricted-syntax
+            <a key={tool.id} href={tool.href} {...external} className={textLink}>
+              {tool.label}
+            </a>
+          ))}
         </nav>
         <nav aria-label={t.policyLabel} className="flex flex-wrap justify-center gap-x-5 gap-y-2">
           <button type="button" onClick={onOpenSafety} aria-haspopup="dialog" className={textLink}>
