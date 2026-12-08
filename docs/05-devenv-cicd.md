@@ -94,6 +94,7 @@
 * すべての Action はコミットの SHA で固定する（04 の 6章）
 * `permissions: contents: read` を既定にし、必要以上の権限を与えない
 * 所要時間の目安は数分以内。超える場合はキャッシュを見直す
+* 週1回の依存の監査：`dependency-audit.yml` が毎週月曜 09:30（日本時間）に `npm audit --audit-level=moderate` を実行し、moderate 以上の脆弱性で失敗する（`npm outdated` の結果は参考として出すだけ）。手で動かすときは **Actions** タブの **Dependency Security Audit** → **Run workflow**。直す PR は Dependabot が作る（5.2）
 
 ### 5.2 CodeQL・Dependabot
 
