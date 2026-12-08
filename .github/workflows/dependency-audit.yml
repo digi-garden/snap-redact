@@ -1,0 +1,46 @@
+# 設計：docs/05-devenv-cicd.md 5.1
+# 週1回、依存関係の脆弱性を npm audit で確かめる（CircleNote の各ツールと同じ。気づくための仕組みで、
+# 直す PR は Dependabot が作る）。moderate 以上が見つかったら失敗させる。
+name: Dependency Security Audit
+
+on:
+  schedule:
+    # 毎週月曜 09:30（日本時間、00:30 UTC）。CircleNote の各ツールと時刻をずらしている
+    - cron: '30 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: npm audit (weekly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # moderate 以上の脆弱性、または監査自体の失敗（レジストリへの接続の失敗など）で、このステップが失敗する
+      - name: Run npm audit (fail on moderate or higher)
+        run: npm audit --audit-level=moderate
+
+      # 参考の情報。古い依存があっても失敗にしない（更新は Dependabot の PR で行う）
+      - name: Check outdated packages (informational only)
+        if: always()
+        run: npm outdated || true
