@@ -1,5 +1,19 @@
 # 設計：docs/05-devenv-cicd.md 5.2、docs/04-security-design.md 6章
 # 更新の PR も CI（成果物の検査を含む）を通ってからマージする。
+#
+# CircleNote の各ツール（Mask & Unmask・VRAM Calculator・Context-Packer）と同じ設定：
+# - 毎週月曜 08:30（日本時間）に確認する
+# - マイナー・パッチはまとめて1つの PR、メジャーは個別の PR
+# - コミットの頭で release-please のリリースが決まる（05 の 7.3）
+#     deps:             配信物に入る依存（react・react-dom など） -> パッチリリース
+#     chore(deps-dev):  開発用の依存                             -> リリースしない
+#     ci(deps):         GitHub Actions                           -> リリースしない
+#   tailwindcss は開発用の依存だが、生成した CSS が配信物に入る。tailwindcss を含む PR は、
+#   マージ前に PR のタイトルを deps: に直す（PR のタイトルがマージ後のコミットになる）
+# - @digi-garden/circlenote-tools（CircleNote のツール一覧）は専用のグループで1つだけ届け、
+#   cooldown の対象外にする（日曜に公開したツールを月曜に届けるため）。フッターはまだ
+#   src/components/Footer.tsx に直接書いているので、パッケージに切り替えた後に効く
+# - セキュリティ更新は設定画面の Dependabot security updates で随時届く（上限・cooldown の対象外）
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,11 +21,18 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      time: '08:30'
       timezone: Asia/Tokyo
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+      exclude:
+        - '@digi-garden/circlenote-tools'
     commit-message:
-      prefix: chore
-      include: scope
+      prefix: deps
+      prefix-development: chore(deps-dev)
+    labels:
+      - dependencies
     ignore:
       # typescript-eslint が対応するまで TypeScript のメジャー更新は受けない（S1 で確認：8.73 は <6.1.0）
       - dependency-name: typescript
@@ -20,18 +41,30 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
-      # 開発用の依存は1つの PR にまとめる
-      dev-dependencies:
+      # 依存は最初に当てはまったグループに入るため、必ず先頭に置く
+      circlenote-tools:
+        patterns: ['@digi-garden/circlenote-tools']
+      runtime-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev-minor-patch:
         dependency-type: development
         update-types: [minor, patch]
-      # 実行時の依存（react / react-dom）は一緒に上げる
-      react:
-        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
+      time: '08:30'
       timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
     commit-message:
-      prefix: chore
+      prefix: ci(deps)
+    labels:
+      - dependencies
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

@@ -1,0 +1,83 @@
+# 設計：docs/05-devenv-cicd.md 7.3
+# main への push のたびに、release-please がリリース用 PR（chore: release vX.Y.Z）を作成・更新する。
+# マージすると package.json・package-lock.json・CHANGELOG.md が更新され、タグ vX.Y.Z と
+# GitHub Release が作られる。秘密情報は使わず、GITHUB_TOKEN だけで動く。
+#
+# GITHUB_TOKEN で作った PR では pull_request のワークフローが起動しない。main のルールセットで
+# ci・secrets のチェックを必須にしているため、リリース用 PR のブランチで CI を workflow_dispatch
+# で起動して、必須のチェックを付ける（dispatch-ci）。
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Create or update release PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      pr: ${{ steps.release.outputs.pr }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  dispatch-ci:
+    name: Run CI on the release PR
+    needs: release-please
+    if: needs.release-please.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch ci.yml on the release PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
+
+  oss-license-check:
+    name: Check shipped OSS changes for the release PR
+    needs: release-please
+    if: needs.release-please.outputs.release_created != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out (with tags)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Comment on the release PR when shipped libraries changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-oss-changes.mjs

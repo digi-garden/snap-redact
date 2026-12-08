@@ -6,6 +6,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # release-please のリリース用 PR は GITHUB_TOKEN で作られるため pull_request では起動しない。
+  # release-please.yml がリリース用 PR のブランチでこのワークフローを起動し、必須のチェック
+  # （ci・secrets）を付ける（05 の 7.3）。手で動かすこともできる。
+  workflow_dispatch:
 
 permissions:
   contents: read

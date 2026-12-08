@@ -81,7 +81,7 @@
 
 ### 5.1 ワークフロー
 
-`.github/workflows/ci.yml`：`pull_request` と `main` への `push` で実行する。
+`.github/workflows/ci.yml`：`pull_request` と `main` への `push` で実行する。release-please のリリース用 PR では、`release-please.yml` が `workflow_dispatch` で起動する（7.3）。
 
 | ジョブ | 手順 | ルールセットで必須にするか |
 | :--- | :--- | :--- |
@@ -98,7 +98,12 @@
 ### 5.2 CodeQL・Dependabot
 
 * CodeQL：GitHub の Default setup を使う（ワークフローファイルは置かない）
-* Dependabot：`.github/dependabot.yml` で `npm` と `github-actions` を週1回。開発用の依存はまとめて1つの PR にする（`groups`）
+* Dependabot：`.github/dependabot.yml` で `npm` と `github-actions` を毎週月曜 08:30（日本時間）に確認する。CircleNote の各ツールと同じ設定
+  * マイナー・パッチはまとめて1つの PR（配信物に入る依存・開発用の依存・GitHub Actions の3つ）、メジャーは個別の PR。同時に開く PR は種類ごとに 5 件まで、公開から 3 日たった版だけを対象にする（`cooldown`）
+  * コミットの頭は、配信物に入る依存が `deps:`（パッチリリースになる）、開発用の依存が `chore(deps-dev):`、GitHub Actions が `ci(deps):`（リリースしない）。tailwindcss は開発用の依存だが生成した CSS が配信物に入るため、tailwindcss を含む PR はマージ前に PR のタイトルを `deps:` に直す
+  * `@digi-garden/circlenote-tools`（CircleNote のツール一覧）は専用のグループで届き、`cooldown` の対象外。フッターをこのパッケージに切り替えた後に効く
+  * TypeScript と `@types/node` のメジャー更新は受けない（typescript-eslint の対応待ち、Node の LTS に合わせる）
+  * 脆弱性の修正は、設定画面の Dependabot security updates で随時届く。自動マージは使わない
 
 ### 5.3 E2E（WebKit・Chromium・Firefox）
 
@@ -184,9 +189,17 @@
 1. 公開前セルフチェック（06）をプレビュー URL で行う
 2. `main` にマージして本番にデプロイする
 3. 本番 URL でセルフチェックの「外部通信」「CSP」の項目をもう一度行う
-4. `main` の該当コミットにタグ `vX.Y.Z` を付け、GitHub Release を作る（変更点を箇条書き）
+4. バージョン番号・`CHANGELOG.md`・タグ・GitHub Release は、release-please が作る（下記）。手でタグを付けない
 
 * 初回公開は `v0.1.0`。不具合の修正は `0.1.x`、機能の追加は `0.x.0`
+
+release-please（`.github/workflows/release-please.yml`、`release-please-config.json`、`.release-please-manifest.json`）：
+
+* `main` への push のたびに、リリース用 PR（`chore: release vX.Y.Z`）を作成・更新する。マージすると `package.json`・`package-lock.json`・`CHANGELOG.md` が更新され、タグ `vX.Y.Z` と GitHub Release が作られる。秘密情報は使わない
+* 版の上げ方：`feat:` はマイナー、`fix:` と `deps:` はパッチを上げる（`bump-minor-pre-major: true` のため、0.x の間は破壊的変更でも 1.0.0 にはならない）。`chore:`・`ci:`・`docs:`・`test:`・`style:`・`build:`・`refactor:` だけではリリース用 PR は作られない。版を指定したいときは、コミットの本文に `Release-As: X.Y.Z` を書く
+* リリース用 PR は GITHUB_TOKEN で作られるため、`pull_request` の CI は動かない。必須のチェック（`ci`・`secrets`）を付けるため、`release-please.yml` がリリース用 PR のブランチで `ci.yml` を `workflow_dispatch` で起動する。起動しなかった場合は、**Actions** タブの **CI** → **Run workflow** でリリース用 PR のブランチを選んで手で動かせる
+* OSS ライセンス：配信物に含まれるライブラリ（`scripts/copy-licenses.mjs` と同じ基準）が前回のタグから変わった場合、リリース用 PR に「OSSライセンスページの追加が必要です」というコメントが付く（`scripts/check-oss-changes.mjs`）。その場合は、公式サイトに `https://digi-garden.com/licenses/snap-redact/vX.Y.Z/` を追加してからリリース用 PR をマージする。`@digi-garden/circlenote-tools` は自前のデータのパッケージなので、版が変わっただけではページの追加を求めない（加わったとき・外れたときは求める）
+* `main` へのマージで本番に配信されるため、依存関係の更新 PR をマージした後は、リリース用 PR も早めにマージする（本番のバージョン表記と配信物をずらさないため）
 
 ---
 
@@ -199,6 +212,7 @@
 | 1 | `digi-garden/snap-redact` を Public で作成 | P0 | 利用者 | 8.2 |
 | 2 | Secret Protection（secret scanning）・push protection・Dependabot alerts を有効化 | P0 | 利用者 | 8.3 |
 | 3 | マージ方法を Squash のみにし、マージ後のブランチ自動削除を有効化 | P0 | 利用者 | 8.4 |
+| 3a | GitHub Actions が PR を作れるようにする（release-please のため） | release-please の導入時 | 利用者 | 8.4.1 |
 | 4 | CodeQL の Default setup を有効化 | P0 | 利用者 | 8.5 |
 | 5 | ルールセット（`main`）を設定 | P0 | 利用者 | 8.6 |
 | 6 | 雛形（本書の設定一式、CI、`_headers`、`docs/`）の PR を作成 | S1〜S2 | Claude | ― |
@@ -247,11 +261,17 @@
 | 項目 | 設定 |
 | :--- | :--- |
 | Allow merge commits | **外す** |
-| Allow squash merging | **チェックする**。その下の「Default commit message」は **Pull request title** を選ぶ（PR のタイトルが `main` のコミットメッセージになる、7.2） |
+| Allow squash merging | **チェックする**。その下の「Default commit message」は **Pull request title and commit details** を選ぶ（PR のタイトルが `main` のコミットメッセージのタイトルになり（7.2）、コミットの本文（`Release-As:` など、7.3）も残る） |
 | Allow rebase merging | **外す** |
 | Automatically delete head branches | **チェックする** |
 
 * 変更はその場で保存される（保存ボタンはない）
+
+### 8.4.1 GitHub Actions が PR を作れるようにする（#3a）
+
+1. **Settings** → 左のサイドバーの **Actions** → **General**
+2. 下の「Workflow permissions」の欄で、**Allow GitHub Actions to create and approve pull requests** にチェックを入れ、**Save** をクリックする
+3. その上の「Read and write permissions / Read repository contents …」は、読み取りのままでよい（`release-please.yml` が必要な書き込み権限をジョブの中で指定する）
 
 ### 8.5 CodeQL を有効にする（#4）
 
