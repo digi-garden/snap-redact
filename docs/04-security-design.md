@@ -33,6 +33,7 @@
 | T6 | 隠したはずの画素が出力に残る | 02 の 3.5.2（外側への整数化）、3.6.2（`clearRect`）、OUT-4（PNG で書き出し） | 02 |
 | T7 | リポジトリに秘密情報が入る（Public のため） | push protection、gitleaks | 7 |
 | T8 | ページ遷移を使って画像の情報を送る（CSP の `connect-src` では止められない） | ESLint で遷移を禁止、遷移先 URL に動的な値を入れない | 3.1, 3.3 |
+| T9 | リリース用の GitHub App の秘密鍵が漏れ、リポジトリに PR・タグ・Release を作られる | App の権限とインストール先を最小にする、鍵は Actions の Secret にだけ置く、短い期限のトークンを使う | 7.1 |
 
 ### 1.3 対象外（防げないもの）
 
@@ -239,9 +240,21 @@ const restrictedSyntax = [
 | gitleaks | CI で毎回、履歴全体をスキャンする（05） |
 | CodeQL | Default setup（JavaScript/TypeScript） |
 | ルールセット（`main`） | 直接 push 禁止、PR 必須、CI 成功が必須、force push 禁止 |
+| Actions の Secret | `RELEASE_APP_PRIVATE_KEY`（リリース用の GitHub App の秘密鍵）だけ（7.1） |
 | `.gitignore` | `.env*`、`dist/`、`node_modules/`、OS の不要ファイル |
 
 * テスト用の画像（`src/**/__fixtures__/` など）には、本物の個人情報・社内画面を含めない。架空のデータで作る
+
+### 7.1 リリース用の GitHub App（2026-12 追加）
+
+release-please（05 の 7.3）は、GitHub App `digi-garden-release-bot-snap` の短い期限のトークンで動かす。GitHub Actions の標準のトークン（GITHUB_TOKEN）で作った PR は、CI が人の承認待ちになり、ルールセットの必須チェック（`ci`・`secrets`）が付かないため。
+
+* **配信するアプリとの関係**：この App は開発用の仕組み（CI）で、配信するアプリの通信とは関係がない。「送信しない」（柱A）の対象は利用者のブラウザで動くアプリで、CSP・成果物の検査（2章・4章）は変わらない。App は Webhook を使わず（オフ）、App 用のサーバーもない。通信は GitHub Actions の実行環境と GitHub の API の間だけ
+* **権限**：リポジトリの Contents・Issues・Pull requests の読み書きと、Metadata の読み取りだけ。そのほかは No access。インストール先は snap-redact だけ（Only select repositories）。ワークフローでもトークンの対象を snap-redact と同じ3つの権限に絞る（`release-please.yml`）
+* **秘密情報**：このリポジトリで使う秘密情報は、App の秘密鍵1つだけ。Actions の Secret `RELEASE_APP_PRIVATE_KEY` にだけ置き、ダウンロードしたファイルは登録後に削除する。App の ID は秘密ではないので、Actions の変数 `RELEASE_APP_ID` に置く
+* **トークン**：`actions/create-github-app-token` が実行のたびに作り、ジョブの終了時に無効にする（期限は最長1時間）
+* **鍵が漏れた・漏れた疑いがあるとき**：GitHub の **Settings** → **Developer settings** → **GitHub Apps** → この App → **Private keys** で、新しい鍵を作って Secret を置き換え、古い鍵を **Delete** する。不審な PR・タグ・Release がないかを確かめる
+* **定期の見直し**：年に1回を目安に鍵を作り直す（手順は上と同じ）
 
 ---
 

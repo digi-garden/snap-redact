@@ -1,11 +1,12 @@
 # 設計：docs/05-devenv-cicd.md 7.3
 # main への push のたびに、release-please がリリース用 PR（chore: release vX.Y.Z）を作成・更新する。
 # マージすると package.json・package-lock.json・CHANGELOG.md が更新され、タグ vX.Y.Z と
-# GitHub Release が作られる。秘密情報は使わず、GITHUB_TOKEN だけで動く。
+# GitHub Release が作られる。
 #
-# GITHUB_TOKEN で作った PR では pull_request のワークフローが起動しない。main のルールセットで
-# ci・secrets のチェックを必須にしているため、リリース用 PR のブランチで CI を workflow_dispatch
-# で起動して、必須のチェックを付ける（dispatch-ci）。
+# release-please は GitHub App（digi-garden-release-bot-snap）の短い期限のトークンで動かす。
+# GITHUB_TOKEN で作った PR は、CI（pull_request）が人の承認待ちになり、ルールセットの必須チェック
+# （ci・secrets）が付かないため。App の権限は contents・issues・pull-requests の書き込みだけで、
+# インストール先は snap-redact だけ。秘密情報は App の秘密鍵1つ（docs/04 の 6章、05 の 7.3）。
 name: Release Please
 
 on:
@@ -24,37 +25,31 @@ jobs:
     name: Create or update release PR
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # 書き込みは App のトークンで行うため、GITHUB_TOKEN は読み取りだけにする
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
-      pr: ${{ steps.release.outputs.pr }}
     steps:
+      - name: Create a GitHub App token (snap-redact only)
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          repositories: snap-redact
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Run release-please
         id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
+          token: ${{ steps.app-token.outputs.token }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-
-  dispatch-ci:
-    name: Run CI on the release PR
-    needs: release-please
-    if: needs.release-please.outputs.pr != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch ci.yml on the release PR branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --ref "$BRANCH"
 
   oss-license-check:
     name: Check shipped OSS changes for the release PR
