@@ -81,7 +81,7 @@
 
 ### 5.1 ワークフロー
 
-`.github/workflows/ci.yml`：`pull_request` と `main` への `push` で実行する。release-please のリリース用 PR では、`release-please.yml` が `workflow_dispatch` で起動する（7.3）。
+`.github/workflows/ci.yml`：`pull_request` と `main` への `push` で実行する。非常用に、Actions タブから手で動かせる（`workflow_dispatch`）。
 
 | ジョブ | 手順 | ルールセットで必須にするか |
 | :--- | :--- | :--- |
@@ -196,9 +196,11 @@
 
 release-please（`.github/workflows/release-please.yml`、`release-please-config.json`、`.release-please-manifest.json`）：
 
-* `main` への push のたびに、リリース用 PR（`chore: release vX.Y.Z`）を作成・更新する。マージすると `package.json`・`package-lock.json`・`CHANGELOG.md` が更新され、タグ `vX.Y.Z` と GitHub Release が作られる。秘密情報は使わない
+* `main` への push のたびに、リリース用 PR（`chore: release vX.Y.Z`）を作成・更新する。マージすると `package.json`・`package-lock.json`・`CHANGELOG.md` が更新され、タグ `vX.Y.Z` と GitHub Release が作られる
 * 版の上げ方：`feat:` はマイナー、`fix:` と `deps:` はパッチを上げる（`bump-minor-pre-major: true` のため、0.x の間は破壊的変更でも 1.0.0 にはならない）。`chore:`・`ci:`・`docs:`・`test:`・`style:`・`build:`・`refactor:` だけではリリース用 PR は作られない。版を指定したいときは、コミットの本文に `Release-As: X.Y.Z` を書く
-* リリース用 PR は GITHUB_TOKEN で作られるため、`pull_request` の CI は動かない。必須のチェック（`ci`・`secrets`）を付けるため、`release-please.yml` がリリース用 PR のブランチで `ci.yml` を `workflow_dispatch` で起動する。起動しなかった場合は、**Actions** タブの **CI** → **Run workflow** でリリース用 PR のブランチを選んで手で動かせる
+* release-please は GitHub App `digi-garden-release-bot-snap` の短い期限のトークンで動かす（04 の 7.1）。そのため、リリース用 PR でも通常の PR と同じく CI（`ci`・`secrets`・E2E）が承認なしで動き、必須のチェックが付く。GITHUB_TOKEN で作った PR は CI が人の承認待ちになるため、この形にした
+* App の設定と鍵の扱いは 8.4.2 と 04 の 7.1。トークンを作る手順が失敗した場合（鍵の期限切れ・削除など）、`release-please.yml` の実行が失敗するので、Actions タブで気づける
+* 万一リリース用 PR の CI が承認待ちになった場合は、PR の画面の **Approve workflows to run** で動かせる
 * OSS ライセンス：配信物に含まれるライブラリ（`scripts/copy-licenses.mjs` と同じ基準）が前回のタグから変わった場合、リリース用 PR に「OSSライセンスページの追加が必要です」というコメントが付く（`scripts/check-oss-changes.mjs`）。その場合は、公式サイトに `https://digi-garden.com/licenses/snap-redact/vX.Y.Z/` を追加してからリリース用 PR をマージする。`@digi-garden/circlenote-tools` は自前のデータのパッケージなので、版が変わっただけではページの追加を求めない（加わったとき・外れたときは求める）
 * `main` へのマージで本番に配信されるため、依存関係の更新 PR をマージした後は、リリース用 PR も早めにマージする（本番のバージョン表記と配信物をずらさないため）
 
@@ -214,6 +216,7 @@ release-please（`.github/workflows/release-please.yml`、`release-please-config
 | 2 | Secret Protection（secret scanning）・push protection・Dependabot alerts を有効化 | P0 | 利用者 | 8.3 |
 | 3 | マージ方法を Squash のみにし、マージ後のブランチ自動削除を有効化 | P0 | 利用者 | 8.4 |
 | 3a | GitHub Actions が PR を作れるようにする（release-please のため） | release-please の導入時 | 利用者 | 8.4.1 |
+| 3b | リリース用の GitHub App を作り、snap-redact に登録する | release-please の導入時 | 利用者 | 8.4.2 |
 | 4 | CodeQL の Default setup を有効化 | P0 | 利用者 | 8.5 |
 | 5 | ルールセット（`main`）を設定 | P0 | 利用者 | 8.6 |
 | 6 | 雛形（本書の設定一式、CI、`_headers`、`docs/`）の PR を作成 | S1〜S2 | Claude | ― |
@@ -273,6 +276,16 @@ release-please（`.github/workflows/release-please.yml`、`release-please-config
 1. **Settings** → 左のサイドバーの **Actions** → **General**
 2. 下の「Workflow permissions」の欄で、**Allow GitHub Actions to create and approve pull requests** にチェックを入れ、**Save** をクリックする
 3. その上の「Read and write permissions / Read repository contents …」は、読み取りのままでよい（`release-please.yml` が必要な書き込み権限をジョブの中で指定する）
+
+### 8.4.2 リリース用の GitHub App を作る（release-please のため、04 の 7.1）
+
+1. GitHub の右上のアイコン → **Settings** → **Developer settings** → **GitHub Apps** → **New GitHub App**
+2. 名前は `digi-garden-release-bot-snap`、Homepage URL は `https://github.com/digi-garden`。「Identifying and authorizing users」は空欄、Webhook の **Active** は**外す**
+3. Repository permissions は **Contents**・**Issues**・**Pull requests** を **Read and write**、そのほかは No access（Metadata は自動で Read-only）。イベントは選ばない。インストール先は **Only on this account**
+4. 作成後、**App ID** を控え、**Private keys** の **Generate a private key** で鍵（`.pem`）を作る
+5. **Install App** → **Only select repositories** で **snap-redact** だけにインストールする
+6. snap-redact の **Settings** → **Secrets and variables** → **Actions** で、変数 `RELEASE_APP_ID`（App ID）と Secret `RELEASE_APP_PRIVATE_KEY`（`.pem` の中身すべて）を登録する
+7. ダウンロードした `.pem` を削除する
 
 ### 8.5 CodeQL を有効にする（#4）
 
