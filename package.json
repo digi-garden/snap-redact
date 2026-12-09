@@ -1,7 +1,7 @@
 {
   "name": "snap-redact",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "スクショを貼る前の5秒前処理。画像を外に送らず、ブラウザ内で黒塗り・モザイクする",
   "license": "MIT",
   "type": "module",

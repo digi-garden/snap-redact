@@ -2,6 +2,13 @@
 
 このファイルは次のリリースから、release-please が自動で更新します。
 
+## [0.2.1](https://github.com/digi-garden/snap-redact/compare/v0.2.0...v0.2.1) (2026-12-08)
+
+
+### 依存関係の更新
+
+* フッターのツール一覧を @digi-garden/circlenote-tools から読む ([#42](https://github.com/digi-garden/snap-redact/issues/42)) ([20a8a2a](https://github.com/digi-garden/snap-redact/commit/20a8a2aafbdbca78b1a7348e9815eda82d3feb10))
+
 ## [0.2.0](https://github.com/digi-garden/snap-redact/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
