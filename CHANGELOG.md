@@ -2,6 +2,13 @@
 
 このファイルは次のリリースから、release-please が自動で更新します。
 
+## [0.2.2](https://github.com/digi-garden/snap-redact/compare/v0.2.1...v0.2.2) (2026-12-14)
+
+
+### バグ修正
+
+* エラー画面の再読み込みのキーを OS に合わせて表示する ([#47](https://github.com/digi-garden/snap-redact/issues/47)) ([729b78a](https://github.com/digi-garden/snap-redact/commit/729b78a2086349ad9de0f2e0e9b4a5921dc05ecd))
+
 ## [0.2.1](https://github.com/digi-garden/snap-redact/compare/v0.2.0...v0.2.1) (2026-12-08)
 
 
