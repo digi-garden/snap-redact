@@ -1,7 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { messages } from '../messages';
 
-type Props = { children: ReactNode };
+type Props = {
+  children: ReactNode;
+  /** Mac かどうか（再読み込みのキー表記に使う）。components は lib/browser を呼べないため、main.tsx から渡す */
+  mac: boolean;
+};
 type State = { failed: boolean };
 
 /**
@@ -26,7 +30,9 @@ export class ErrorBoundary extends Component<Props, State> {
       <div role="alert" className="flex h-dvh items-center justify-center p-6">
         <div className="max-w-md rounded-xl border border-cn-border bg-cn-surface p-6">
           <h1 className="text-lg font-semibold text-cn-error">{t.title}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-cn-text-muted">{t.body}</p>
+          <p className="mt-2 text-sm leading-relaxed text-cn-text-muted">
+            {t.body(this.props.mac)}
+          </p>
         </div>
       </div>
     );
