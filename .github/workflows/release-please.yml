@@ -3,10 +3,10 @@
 # マージすると package.json・package-lock.json・CHANGELOG.md が更新され、タグ vX.Y.Z と
 # GitHub Release が作られる。
 #
-# release-please は GitHub App（digi-garden-release-bot-snap）の短い期限のトークンで動かす。
-# GITHUB_TOKEN で作った PR は、CI（pull_request）が人の承認待ちになり、ルールセットの必須チェック
-# （ci・secrets）が付かないため。App の権限は contents・issues・pull-requests の書き込みだけで、
-# インストール先は snap-redact だけ。秘密情報は App の秘密鍵1つ（docs/04 の 6章、05 の 7.3）。
+# release-please は GitHub App（digi-garden-release-bot。CircleNote のツールで共通）の短い期限の
+# トークンで動かす。GITHUB_TOKEN で作った PR は、CI（pull_request）が人の承認待ちになり、ルールセットの
+# 必須チェック（ci・secrets）が付かないため。App の権限は contents・issues・pull-requests の書き込み
+# だけで、トークンの対象は snap-redact だけに絞る。秘密情報は App の秘密鍵1つ（docs/04 の 7.1、05 の 7.3）。
 name: Release Please
 
 on:
@@ -35,7 +35,8 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
+          # App は Client ID で指定する（App ID での指定は非推奨）
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           repositories: snap-redact
           permission-contents: write

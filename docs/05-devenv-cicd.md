@@ -198,7 +198,7 @@ release-please（`.github/workflows/release-please.yml`、`release-please-config
 
 * `main` への push のたびに、リリース用 PR（`chore: release vX.Y.Z`）を作成・更新する。マージすると `package.json`・`package-lock.json`・`CHANGELOG.md` が更新され、タグ `vX.Y.Z` と GitHub Release が作られる
 * 版の上げ方：`feat:` はマイナー、`fix:` と `deps:` はパッチを上げる（`bump-minor-pre-major: true` のため、0.x の間は破壊的変更でも 1.0.0 にはならない）。`chore:`・`ci:`・`docs:`・`test:`・`style:`・`build:`・`refactor:` だけではリリース用 PR は作られない。版を指定したいときは、コミットの本文に `Release-As: X.Y.Z` を書く
-* release-please は GitHub App `digi-garden-release-bot-snap` の短い期限のトークンで動かす（04 の 7.1）。そのため、リリース用 PR でも通常の PR と同じく CI（`ci`・`secrets`・E2E）が承認なしで動き、必須のチェックが付く。GITHUB_TOKEN で作った PR は CI が人の承認待ちになるため、この形にした
+* release-please は GitHub App `digi-garden-release-bot`（CircleNote のツールで共通）の短い期限のトークンで動かす（04 の 7.1）。そのため、リリース用 PR でも通常の PR と同じく CI（`ci`・`secrets`・E2E）が承認なしで動き、必須のチェックが付く。GITHUB_TOKEN で作った PR は CI が人の承認待ちになるため、この形にした
 * App の設定と鍵の扱いは 8.4.2 と 04 の 7.1。トークンを作る手順が失敗した場合（鍵の期限切れ・削除など）、`release-please.yml` の実行が失敗するので、Actions タブで気づける
 * 万一リリース用 PR の CI が承認待ちになった場合は、PR の画面の **Approve workflows to run** で動かせる
 * OSS ライセンス：配信物に含まれるライブラリ（`scripts/copy-licenses.mjs` と同じ基準）が前回のタグから変わった場合、リリース用 PR に「OSSライセンスページの追加が必要です」というコメントが付く（`scripts/check-oss-changes.mjs`）。その場合は、公式サイトに `https://digi-garden.com/licenses/snap-redact/vX.Y.Z/` を追加してからリリース用 PR をマージする。`@digi-garden/circlenote-tools` は自前のデータのパッケージなので、版が変わっただけではページの追加を求めない（加わったとき・外れたときは求める）
@@ -280,12 +280,14 @@ release-please（`.github/workflows/release-please.yml`、`release-please-config
 ### 8.4.2 リリース用の GitHub App を作る（release-please のため、04 の 7.1）
 
 1. GitHub の右上のアイコン → **Settings** → **Developer settings** → **GitHub Apps** → **New GitHub App**
-2. 名前は `digi-garden-release-bot-snap`、Homepage URL は `https://github.com/digi-garden`。「Identifying and authorizing users」は空欄、Webhook の **Active** は**外す**
+2. 名前は `digi-garden-release-bot-snap`（2026-12-15 に `digi-garden-release-bot` に変更）、Homepage URL は `https://github.com/digi-garden`。「Identifying and authorizing users」は空欄、Webhook の **Active** は**外す**
 3. Repository permissions は **Contents**・**Issues**・**Pull requests** を **Read and write**、そのほかは No access（Metadata は自動で Read-only）。イベントは選ばない。インストール先は **Only on this account**
 4. 作成後、**App ID** を控え、**Private keys** の **Generate a private key** で鍵（`.pem`）を作る
 5. **Install App** → **Only select repositories** で **snap-redact** だけにインストールする
-6. snap-redact の **Settings** → **Secrets and variables** → **Actions** で、変数 `RELEASE_APP_ID`（App ID）と Secret `RELEASE_APP_PRIVATE_KEY`（`.pem` の中身すべて）を登録する
+6. snap-redact の **Settings** → **Secrets and variables** → **Actions** で、変数 `RELEASE_APP_CLIENT_ID`（App の General に出る Client ID）と Secret `RELEASE_APP_PRIVATE_KEY`（`.pem` の中身すべて）を登録する
 7. ダウンロードした `.pem` を削除する
+
+2026-12-15 の変更：App を CircleNote のツールで共通にするため名前を変え、ワークフローの App の指定を、非推奨の App ID（変数 `RELEASE_APP_ID`）から Client ID（変数 `RELEASE_APP_CLIENT_ID`）に切り替えた。名前を変えても、App ID・Client ID・秘密鍵・インストール先は変わらない。新しいツールに App を足す手順は、雛形リポジトリ（`digi-garden/circlenote-template`）の `docs/new-tool-setup.md` 3章。
 
 ### 8.5 CodeQL を有効にする（#4）
 
