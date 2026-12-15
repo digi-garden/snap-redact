@@ -253,8 +253,13 @@ release-please（05 の 7.3）は、GitHub App `digi-garden-release-bot` の短�
 * **権限**：リポジトリの Contents・Issues・Pull requests の読み書きと、Metadata の読み取りだけ。そのほかは No access。インストール先は、App を使う CircleNote の公開リポジトリだけ（Only select repositories）。App の秘密鍵は、インストール先のどのリポジトリにも使えるため、ワークフローでトークンの対象を snap-redact と同じ3つの権限に絞る（`release-please.yml`）
 * **秘密情報**：このリポジトリで使う秘密情報は、App の秘密鍵1つだけ。Actions の Secret `RELEASE_APP_PRIVATE_KEY` にだけ置き、ダウンロードしたファイルは登録後に削除する。鍵はリポジトリごとに作り、ほかのリポジトリと同じ鍵は使わない。App の Client ID は秘密ではないので、Actions の変数 `RELEASE_APP_CLIENT_ID` に置く
 * **トークン**：`actions/create-github-app-token` が実行のたびに作り、ジョブの終了時に無効にする（期限は最長1時間）
-* **鍵が漏れた・漏れた疑いがあるとき**：GitHub の **Settings** → **Developer settings** → **GitHub Apps** → この App → **Private keys** で、新しい鍵を作って Secret を置き換え、古い鍵を **Delete** する。不審な PR・タグ・Release がないかを確かめる
+* **鍵が漏れた・漏れた疑いがあるとき**：GitHub の **Settings** → **Developer settings** → **GitHub Apps** → この App → **Credentials** → **Key pairs** の **New key** で、新しい鍵を作って Secret を置き換え、古い鍵を **Delete** する。不審な PR・タグ・Release がないかを確かめる
 * **定期の見直し**：年に1回を目安に鍵を作り直す（手順は上と同じ）
+* **このリポジトリの鍵**：App は CircleNote のほかのツールでも使い、鍵はリポジトリごとに作る。App の設定画面の **Credentials** → **Key pairs** に並ぶ鍵のうち、どれが snap-redact 用かを、次の指紋（秘密情報ではない）で見分ける。鍵を作り直したときは、ここも書き換える
+
+  | 作った日 | 指紋 |
+  | :--- | :--- |
+  | 2026-12-09 ごろ（#44 の導入時） | `SHA256:o/rcgpQNeNa+TK5IYU/AzCF61T8So2mO8E2uBWNEhb4=` |
 
 ---
 
