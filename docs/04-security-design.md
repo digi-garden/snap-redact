@@ -247,11 +247,11 @@ const restrictedSyntax = [
 
 ### 7.1 リリース用の GitHub App（2026-12 追加）
 
-release-please（05 の 7.3）は、GitHub App `digi-garden-release-bot-snap` の短い期限のトークンで動かす。GitHub Actions の標準のトークン（GITHUB_TOKEN）で作った PR は、CI が人の承認待ちになり、ルールセットの必須チェック（`ci`・`secrets`）が付かないため。
+release-please（05 の 7.3）は、GitHub App `digi-garden-release-bot` の短い期限のトークンで動かす（2026-12-15 に `digi-garden-release-bot-snap` から名前を変え、CircleNote のツールで共通の App にした）。GitHub Actions の標準のトークン（GITHUB_TOKEN）で作った PR は、CI が人の承認待ちになり、ルールセットの必須チェック（`ci`・`secrets`）が付かないため。
 
 * **配信するアプリとの関係**：この App は開発用の仕組み（CI）で、配信するアプリの通信とは関係がない。「送信しない」（柱A）の対象は利用者のブラウザで動くアプリで、CSP・成果物の検査（2章・4章）は変わらない。App は Webhook を使わず（オフ）、App 用のサーバーもない。通信は GitHub Actions の実行環境と GitHub の API の間だけ
-* **権限**：リポジトリの Contents・Issues・Pull requests の読み書きと、Metadata の読み取りだけ。そのほかは No access。インストール先は snap-redact だけ（Only select repositories）。ワークフローでもトークンの対象を snap-redact と同じ3つの権限に絞る（`release-please.yml`）
-* **秘密情報**：このリポジトリで使う秘密情報は、App の秘密鍵1つだけ。Actions の Secret `RELEASE_APP_PRIVATE_KEY` にだけ置き、ダウンロードしたファイルは登録後に削除する。App の ID は秘密ではないので、Actions の変数 `RELEASE_APP_ID` に置く
+* **権限**：リポジトリの Contents・Issues・Pull requests の読み書きと、Metadata の読み取りだけ。そのほかは No access。インストール先は、App を使う CircleNote の公開リポジトリだけ（Only select repositories）。App の秘密鍵は、インストール先のどのリポジトリにも使えるため、ワークフローでトークンの対象を snap-redact と同じ3つの権限に絞る（`release-please.yml`）
+* **秘密情報**：このリポジトリで使う秘密情報は、App の秘密鍵1つだけ。Actions の Secret `RELEASE_APP_PRIVATE_KEY` にだけ置き、ダウンロードしたファイルは登録後に削除する。鍵はリポジトリごとに作り、ほかのリポジトリと同じ鍵は使わない。App の Client ID は秘密ではないので、Actions の変数 `RELEASE_APP_CLIENT_ID` に置く
 * **トークン**：`actions/create-github-app-token` が実行のたびに作り、ジョブの終了時に無効にする（期限は最長1時間）
 * **鍵が漏れた・漏れた疑いがあるとき**：GitHub の **Settings** → **Developer settings** → **GitHub Apps** → この App → **Private keys** で、新しい鍵を作って Secret を置き換え、古い鍵を **Delete** する。不審な PR・タグ・Release がないかを確かめる
 * **定期の見直し**：年に1回を目安に鍵を作り直す（手順は上と同じ）
